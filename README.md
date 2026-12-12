@@ -14,9 +14,11 @@ A Claude skill that plans a balanced week of Indian family meals from 438 tagged
 
 ## Add it to Claude
 
-1. Download `dist/family-mealprep.zip` (or zip the `skills/family-mealprep` folder yourself).
+Claude needs a zip of the skill folder itself, with SKILL.md one level down. GitHub's green **Code > Download ZIP** button gives a zip of the whole repo, which Claude won't take as a skill.
+
+1. Make the skill zip: download the repo, unzip it, open `skills/`, and zip the `family-mealprep` folder (on a Mac: right-click it > Compress; on Windows: right-click > Send to > Compressed folder). The zip should open to `family-mealprep/SKILL.md`.
 2. In Claude, open **Settings > Capabilities** and turn on code execution.
-3. Under **Skills**, upload the zip.
+3. Under **Skills**, upload `family-mealprep.zip`.
 4. In a new chat, say "plan my family's meals this week".
 
 ## Folder layout
@@ -28,7 +30,6 @@ skills/family-mealprep/
   scripts/plan_week.py  picks the week, checks balance, makes the page and grocery list
   references/           first questions, planning rules, grocery photo flow, safety
   examples/             a sample family, its plan and its week page
-dist/family-mealprep.zip  ready-to-upload skill file
 ```
 
 ## Try the planner locally
