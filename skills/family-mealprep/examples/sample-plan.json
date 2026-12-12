@@ -1,0 +1,239 @@
+{
+ "version": 1,
+ "profile": {
+  "family_name": "The Rao family",
+  "adults": 2,
+  "kids": [
+   {
+    "age": 3
+   },
+   {
+    "age": 8
+   }
+  ],
+  "diet": "veg",
+  "no_dairy": false,
+  "kids_no_added_sugar": true,
+  "allergies": [
+   "tree nuts"
+  ],
+  "avoid_foods": [
+   "mushroom"
+  ],
+  "skip_dishes": [
+   "Rava upma",
+   "Bread upma"
+  ],
+  "likes": [
+   "south indian",
+   "paneer",
+   "ragi"
+  ],
+  "cooking_days": [
+   "Sunday",
+   "Wednesday"
+  ],
+  "daily_kcal_target": 1900,
+  "pantry": [
+   "spinach",
+   "paneer",
+   "carrot"
+  ],
+  "start_day": "Monday",
+  "dinner_style": "same"
+ },
+ "days": [
+  {
+   "day": "Monday",
+   "cook_day": false,
+   "lunch_is_leftover": false,
+   "dinner_note": "Same as lunch",
+   "meals": {
+    "drink": [
+     "drink-chia-lemon-water"
+    ],
+    "breakfast": [
+     "breakfast-ragi-rotti-masala-ragi-roti"
+    ],
+    "lunch": [
+     "lunch-rajma-burrito-bowl",
+     "lunch-kosambari-moong-dal-salad"
+    ],
+    "snack": [
+     "snack-paneer-tikka-oven-or-grill"
+    ],
+    "dinner": [
+     "lunch-rajma-burrito-bowl",
+     "lunch-kosambari-moong-dal-salad"
+    ]
+   },
+   "add_ons": []
+  },
+  {
+   "day": "Tuesday",
+   "cook_day": false,
+   "lunch_is_leftover": false,
+   "dinner_note": "Same as lunch",
+   "meals": {
+    "drink": [
+     "drink-chia-lemon-water"
+    ],
+    "breakfast": [
+     "breakfast-vegetable-adai"
+    ],
+    "lunch": [
+     "lunch-chapati-sabzi-and-dal-box",
+     "lunch-keerai-poriyal-greens-stir-fry"
+    ],
+    "snack": [
+     "snack-ragi-malt-ragi-java"
+    ],
+    "dinner": [
+     "lunch-chapati-sabzi-and-dal-box",
+     "lunch-keerai-poriyal-greens-stir-fry"
+    ]
+   },
+   "add_ons": []
+  },
+  {
+   "day": "Wednesday",
+   "cook_day": true,
+   "lunch_is_leftover": false,
+   "dinner_note": "Same as lunch",
+   "meals": {
+    "drink": [
+     "drink-hemp-banana-and-ragi-smoothie"
+    ],
+    "breakfast": [
+     "breakfast-kerala-vegetable-stew"
+    ],
+    "lunch": [
+     "lunch-matar-paneer",
+     "lunch-missi-roti",
+     "lunch-beans-paruppu-usili"
+    ],
+    "snack": [
+     "snack-roasted-masala-chickpeas"
+    ],
+    "dinner": [
+     "lunch-matar-paneer",
+     "lunch-missi-roti",
+     "lunch-beans-paruppu-usili"
+    ]
+   },
+   "add_ons": []
+  },
+  {
+   "day": "Thursday",
+   "cook_day": false,
+   "lunch_is_leftover": true,
+   "dinner_note": "Same as lunch",
+   "meals": {
+    "drink": [
+     "drink-chia-lemon-water"
+    ],
+    "breakfast": [
+     "breakfast-sprouts-usal-no-farsan"
+    ],
+    "lunch": [
+     "lunch-matar-paneer",
+     "lunch-palak-chapati-spinach-roti",
+     "lunch-carrot-and-cucumber-sticks"
+    ],
+    "snack": [
+     "snack-veggie-sticks-with-curd-dip"
+    ],
+    "dinner": [
+     "lunch-matar-paneer",
+     "lunch-palak-chapati-spinach-roti",
+     "lunch-carrot-and-cucumber-sticks"
+    ]
+   },
+   "add_ons": []
+  },
+  {
+   "day": "Friday",
+   "cook_day": false,
+   "lunch_is_leftover": false,
+   "dinner_note": "Same as lunch",
+   "meals": {
+    "drink": [
+     "drink-hemp-banana-and-ragi-smoothie"
+    ],
+    "breakfast": [
+     "breakfast-upma-pesarattu"
+    ],
+    "lunch": [
+     "lunch-dalia-khichdi-broken-wheat-khichdi",
+     "lunch-paneer-bhurji"
+    ],
+    "snack": [
+     "snack-roasted-masala-chickpeas"
+    ],
+    "dinner": [
+     "lunch-dalia-khichdi-broken-wheat-khichdi",
+     "lunch-paneer-bhurji"
+    ]
+   },
+   "add_ons": []
+  },
+  {
+   "day": "Saturday",
+   "cook_day": false,
+   "lunch_is_leftover": false,
+   "dinner_note": "Same as lunch",
+   "meals": {
+    "drink": [
+     "drink-green-juice-spinach-cucumber-and-apple"
+    ],
+    "breakfast": [
+     "breakfast-paneer-sandwich"
+    ],
+    "lunch": [
+     "lunch-sabut-masoor-dal-whole-brown-lentils",
+     "lunch-carrot-chapati",
+     "lunch-cabbage-thoran"
+    ],
+    "snack": [
+     "snack-fresh-fruit-box"
+    ],
+    "dinner": [
+     "lunch-sabut-masoor-dal-whole-brown-lentils",
+     "lunch-carrot-chapati",
+     "lunch-cabbage-thoran"
+    ]
+   },
+   "add_ons": [
+    "Seeds on the plate: 1 tbsp hemp hearts, or 1 tsp ground flax or soaked chia, on breakfast or in curd (covers omega-3)"
+   ]
+  },
+  {
+   "day": "Sunday",
+   "cook_day": true,
+   "lunch_is_leftover": false,
+   "dinner_note": "Same as lunch",
+   "meals": {
+    "drink": [
+     "drink-chia-lemon-water"
+    ],
+    "breakfast": [
+     "breakfast-curd-rice-thayir-sadam"
+    ],
+    "lunch": [
+     "lunch-lobia-curry-black-eyed-peas",
+     "lunch-lachha-paratha-whole-wheat",
+     "lunch-bendakaya-fry-andhra-okra-fry"
+    ],
+    "snack": [
+     "snack-whole-wheat-methi-khakhra-gujarati"
+    ],
+    "dinner": [
+     "lunch-lobia-curry-black-eyed-peas",
+     "lunch-lachha-paratha-whole-wheat",
+     "lunch-bendakaya-fry-andhra-okra-fry"
+    ]
+   },
+   "add_ons": []
+  }
+ ]
+}

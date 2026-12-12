@@ -1,0 +1,55 @@
+# family-mealprep
+
+A Claude skill that plans a balanced week of Indian family meals from 438 tagged recipes. Every day covers protein, fiber, iron, calcium and omega-3. It asks a few questions once, then builds a week page with recipe cards, a short grocery list and a batch cooking plan.
+
+## What it does
+
+- **Asks once, remembers:** seven short questions (who's eating, diet, allergies, dishes to skip, likes, cooking days, what you usually have for dinner). Answers are saved, so next week it only asks "Anything changed?"
+- **Balanced week:** a morning drink, breakfast, lunch, snack and dinner for each day, picked so all five nutrients show up daily.
+- **Cook once or twice a week:** big pots on cooking days, leftovers the next day, and dinner as lunch again, a light meal or a breakfast-style dish.
+- **Week page:** each dish is a card with a color tile, calories, tags and nutrient dots, and a "How to make it" dropdown.
+- **Short grocery list:** vegetables, fruit, dals and grains, dairy, seeds and nuts. Pantry staples like oil, salt and spices are left off.
+- **Grocery photo:** send a photo of what you bought and the plan uses it, spoiling items first.
+- **Filters:** veg, egg, non-veg, vegan, no dairy, no added sugar for kids, nut and other allergies, no deep frying most weeks.
+
+## Add it to Claude
+
+1. Download `dist/family-mealprep.zip` (or zip the `skills/family-mealprep` folder yourself).
+2. In Claude, open **Settings > Capabilities** and turn on code execution.
+3. Under **Skills**, upload the zip.
+4. In a new chat, say "plan my family's meals this week".
+
+## Folder layout
+
+```
+skills/family-mealprep/
+  SKILL.md              what Claude reads first: when to use the skill and the steps
+  data/recipes.json     438 recipes with ingredients, steps and tags
+  scripts/plan_week.py  picks the week, checks balance, makes the page and grocery list
+  references/           first questions, planning rules, grocery photo flow, safety
+  examples/             a sample family, its plan and its week page
+dist/family-mealprep.zip  ready-to-upload skill file
+```
+
+## Try the planner locally
+
+```
+cd skills/family-mealprep
+python3 scripts/plan_week.py suggest examples/sample-profile.json --out plan.json
+python3 scripts/plan_week.py check plan.json
+python3 scripts/plan_week.py render plan.json --out week.html
+python3 scripts/plan_week.py candidates examples/sample-profile.json --slot lunch --need iron,calcium
+```
+
+Needs Python 3 only, no extra packages.
+
+## Roadmap
+
+1. Claude skill (this repo).
+2. Claude plugin that wraps the skill.
+3. MCP server so other AI tools (Gemini, ChatGPT and more) can plan weeks too.
+4. Mobile app (Android and iOS), only if needed.
+
+## Notes
+
+Calories and nutrients are rough guides worked out from the ingredients, not lab values. Families with allergies should still check labels on anything packaged. For health conditions, check with a doctor or dietitian.

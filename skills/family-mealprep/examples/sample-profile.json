@@ -1,0 +1,42 @@
+{
+  "family_name": "The Rao family",
+  "adults": 2,
+  "kids": [
+    {
+      "age": 3
+    },
+    {
+      "age": 8
+    }
+  ],
+  "diet": "veg",
+  "no_dairy": false,
+  "kids_no_added_sugar": true,
+  "allergies": [
+    "tree nuts"
+  ],
+  "avoid_foods": [
+    "mushroom"
+  ],
+  "skip_dishes": [
+    "Rava upma",
+    "Bread upma"
+  ],
+  "likes": [
+    "south indian",
+    "paneer",
+    "ragi"
+  ],
+  "cooking_days": [
+    "Sunday",
+    "Wednesday"
+  ],
+  "daily_kcal_target": 1900,
+  "pantry": [
+    "spinach",
+    "paneer",
+    "carrot"
+  ],
+  "start_day": "Monday",
+  "dinner_style": "same"
+}
