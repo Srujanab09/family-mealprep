@@ -12,7 +12,26 @@ A Claude skill that plans a balanced week of Indian family meals from 438 tagged
 - **Grocery photo:** send a photo of what you bought and the plan uses it, spoiling items first.
 - **Filters:** veg, egg, non-veg, vegan, no dairy, no added sugar for kids, nut and other allergies, no deep frying most weeks.
 
-## Add it to Claude
+## Versions
+
+- **v2.0.0 (this branch): Claude plugin.** The repo root is a plugin and a one-plugin marketplace (`.claude-plugin/`), with two shortcuts: `/family-mealprep:plan-week` and `/family-mealprep:grocery-list`.
+- **v1.0.0: skill only.** To get the skill-only version back: `git checkout v1.0.0`, or download it from the repo's Tags page on GitHub.
+
+## Add it as a plugin
+
+- **claude.ai, Cowork or the desktop app:** Customize > Plugins > Add > Add marketplace, enter `Srujanab09/family-mealprep`, then add **Family meal prep**. The repo is private, so connect GitHub if the dialog asks.
+- **Claude Code:** `/plugin install family-mealprep --marketplace Srujanab09/family-mealprep`, or from your shell:
+
+```
+claude plugin marketplace add Srujanab09/family-mealprep
+claude plugin install family-mealprep@srujana-plugins
+```
+
+To try it from a local clone without installing: `claude --plugin-dir .` from the repo root, then type `/family-mealprep:plan-week`.
+
+To release an update, raise `version` in `.claude-plugin/plugin.json`; installs keep the old copy until it changes.
+
+## Add it to Claude as a skill only
 
 Claude needs a zip of the skill folder itself, with SKILL.md one level down. GitHub's green **Code > Download ZIP** button gives a zip of the whole repo, which Claude won't take as a skill.
 
@@ -24,6 +43,11 @@ Claude needs a zip of the skill folder itself, with SKILL.md one level down. Git
 ## Folder layout
 
 ```
+.claude-plugin/
+  plugin.json           plugin name, version and author
+  marketplace.json      catalog that lists this one plugin
+skills/plan-week/       /family-mealprep:plan-week shortcut
+skills/grocery-list/    /family-mealprep:grocery-list shortcut
 skills/family-mealprep/
   SKILL.md              what Claude reads first: when to use the skill and the steps
   data/recipes.json     438 recipes with ingredients, steps and tags
@@ -46,8 +70,8 @@ Needs Python 3 only, no extra packages.
 
 ## Roadmap
 
-1. Claude skill (this repo).
-2. Claude plugin that wraps the skill.
+1. Claude skill (v1.0.0).
+2. Claude plugin that wraps the skill (v2.0.0).
 3. MCP server so other AI tools (Gemini, ChatGPT and more) can plan weeks too.
 4. Mobile app (Android and iOS), only if needed.
 

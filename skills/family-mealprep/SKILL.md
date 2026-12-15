@@ -15,6 +15,8 @@ Everything you need is in this folder:
 - `references/grocery-photo.md`: how to plan from a photo of groceries.
 - `references/safety.md`: allergies, young kids, and what not to promise. Read it whenever a family mentions an allergy, a baby or toddler, or a health condition.
 
+Run every command below from this skill's folder (in Claude Code that is ${CLAUDE_SKILL_DIR}), for example `cd "${CLAUDE_SKILL_DIR}" && python3 scripts/plan_week.py ...`.
+
 ## Flow
 
 1. **Use saved answers, or ask the first questions once.** Look first for this family's saved answers: earlier in the chat, a `family-profile.json` file in their project, or what Claude remembers. If you find them, never ask again: show a two-line summary and ask only "Anything changed this week?" If not, ask the seven questions from `references/first-questions.md` in one short message with quick example answers. Don't ask anything else yet. Fill gaps with the defaults in that file.
