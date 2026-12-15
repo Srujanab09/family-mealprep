@@ -1,0 +1,12 @@
+{
+  "name": "srujana-plugins",
+  "description": "Srujana's Claude plugins",
+  "owner": { "name": "Srujana Bollina" },
+  "plugins": [
+    {
+      "name": "family-mealprep",
+      "source": "./",
+      "description": "Balanced weekly Indian family meal plans, grocery lists and batch-cooking plans."
+    }
+  ]
+}
