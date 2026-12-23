@@ -5,3 +5,4 @@ family-profile.json
 plan.json
 week.html
 *.zip
+.venv/

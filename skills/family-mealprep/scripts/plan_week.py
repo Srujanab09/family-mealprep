@@ -46,6 +46,13 @@ def is_fried(r):
     return 'deep fried' in r['tags'].get('cooking', '') or 'fried' in r['section'].lower()
 
 # ---------- filters from the family profile ----------
+def mentions(text, food):
+    """True if the food is in the text. A plural ("mushrooms") also finds the singular ("mushroom")."""
+    f = food.lower().strip()
+    if f in text: return True
+    one = re.sub(r'ies$', 'y', f) if f.endswith('ies') else re.sub(r'oes$', 'o', f) if f.endswith('oes') else re.sub(r'(?<!s)s$', '', f)
+    return one != f and re.search(r'\b' + re.escape(one) + r'\b', text) is not None
+
 def fits(r, p):
     """Return (ok, notes). notes list the swaps the family must use for this recipe."""
     t = r['tags']; notes = []
@@ -63,10 +70,14 @@ def fits(r, p):
             notes.append('Vegan: ' + v)
     if p.get('no_dairy') or 'dairy' in [a.lower() for a in p.get('allergies', [])]:
         dy = (t.get('dairy') or '').lower()
-        if dy.startswith('yes') and not ('dairy-free' in dy or 'removes' in dy):
+        # "the oil swap removes only the ghee" means curd, milk or paneer stays in, so it doesn't fit
+        if dy.startswith('yes') and 'dairy-free' not in dy:
             return False, []
-        if dy != 'no':
-            notes.append('Dairy-free: ' + (r.get('dairy_free_swap') or 'use the oil swap'))
+        if dy == 'optional':
+            notes.append('Dairy-free: leave out the optional dairy (curd, milk, butter, cheese or paneer)')
+        elif dy != 'no':
+            how = dy.split('dairy-free', 1)[1].strip(' ;)')   # e.g. "with the oil swap and no curd"
+            notes.append('Dairy-free: ' + how + (' (' + r['dairy_free_swap'].rstrip('.') + ')' if r.get('dairy_free_swap') else ''))
     sugar_rule_kids = p.get('kids_no_added_sugar') and p.get('kids')
     nas = (t.get('no_added_sugar') or '').lower()
     if p.get('no_added_sugar') or sugar_rule_kids:
@@ -85,14 +96,14 @@ def fits(r, p):
             if nf != 'yes':
                 notes.append('Nut-free: ' + nf)
         elif a in ('gluten', 'wheat'):
-            if 'gluten' in al and 'none with' not in al.split('gluten', 1)[1][:25]:
+            if 'gluten' in al:   # a "none with the oil swap" in the tag is about the ghee, never the wheat
                 return False, []
         elif a in ('sesame', 'soy', 'egg', 'shellfish', 'fish'):
             if a in al or (a == 'egg' and d.startswith('egg')):
                 return False, []
     text = low(r)
     for f in p.get('avoid_foods', []):
-        if f.lower() in text:
+        if mentions(text, f):
             return False, []
     for s in p.get('skip_dishes', []):
         if s.lower() in r['name'].lower():
@@ -495,7 +506,7 @@ def render(plan, R):
     return '\n'.join(parts)
 
 # ---------- candidates ----------
-def candidates(R, p, slot, need, query, limit):
+def find_candidates(R, p, slot, need, query, limit):
     pk = Picker(R, p, 0)
     preds = {'breakfast': lambda r: r['meal'] == 'breakfast', 'snack': lambda r: r['meal'] == 'snack', 'drink': lambda r: r['meal'] == 'drink',
              'lunch': lambda r: lunch_role(r) in ('main', 'one_dish'), 'side': lambda r: lunch_role(r) in ('side', 'veg'),
@@ -505,7 +516,10 @@ def candidates(R, p, slot, need, query, limit):
     if query: c = [r for r in c if query.lower() in low(r)]
     need = set(need)
     c.sort(key=lambda r: (-len(need & set(r['tags']['nutrients'])), -len(r['tags']['nutrients']), r['name']))
-    for r in c[:limit]:
+    return c[:limit]
+
+def candidates(R, p, slot, need, query, limit):
+    for r in find_candidates(R, p, slot, need, query, limit):
         print(f"{r['id']}\t{r['name']}\t{', '.join(r['tags']['nutrients']) or 'none of the five'}\tabout {r['tags'].get('kcal')} kcal\t{r['section']}")
 
 def main():
