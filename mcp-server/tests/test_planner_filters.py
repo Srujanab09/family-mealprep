@@ -60,3 +60,35 @@ def test_unknown_diet_never_gets_meat(diet):
 
 def test_non_veg_spellings():
     assert allowed(diet='Non vegetarian') == allowed(diet='nonveg') == allowed(diet='non-veg')
+
+
+KID2 = {'kids': [{'age': 6}, {'age': 2}]}
+
+
+def test_dishes_too_old_for_the_youngest_are_left_out():
+    left = {r['name'] for r in allowed(**KID2)}
+    too_old = {r['name'] for r in RECIPES.values() if re.match(r'5\+.*(skip (it|them) for under 4|too firm)', r.get('ages') or '')}
+    assert too_old and not too_old & left
+    assert too_old & {r['name'] for r in allowed(kids=[{'age': 6}])}
+
+
+def test_dishes_that_can_be_adapted_stay_with_a_note():
+    r = next(r for r in RECIPES.values() if (r.get('ages') or '').startswith('5+ as made. Under 4: crush'))
+    ok, notes = planner.fits(r, {**OPEN, **KID2})
+    assert ok and any('2-year-old' in n and 'crush' in n for n in notes)
+
+
+def test_choking_advice_is_always_a_note():
+    p = {**OPEN, **KID2}
+    risky = [r for r in allowed(**KID2) if re.search(r'under 4', r.get('ages') or '', re.I)]
+    assert risky and all(any('2-year-old' in n for n in planner.fits(r, p)[1]) for r in risky)
+
+
+def test_baby_does_not_limit_the_family():
+    assert allowed(kids=[{'age': 0.5}]) == allowed()
+    assert allowed(kids=[{'age': 0.5}, {'age': 2}]) == allowed(kids=[{'age': 2}])
+
+
+def test_skipped_dish_is_skipped_inside_other_dishes():
+    assert 'Upma pesarattu' in {r['name'] for r in allowed()}
+    assert 'Upma pesarattu' not in {r['name'] for r in allowed(skip_dishes=['Rava upma'])}

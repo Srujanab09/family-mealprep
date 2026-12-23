@@ -22,7 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'skills' / 'family-mealprep' / 'scripts'))
 import plan_week as planner  # noqa: E402
 
-VERSION = '3.0.0'
+VERSION = '3.0.1'
 RECIPES = planner.load()
 
 Day = Literal['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
@@ -126,6 +126,7 @@ def reminders(p: dict[str, Any]) -> list[str]:
     if any(a < 2 for a in ages):
         out.append('Under 2: no added sugar, and jaggery counts, so the plan leaves it out.')
     if any(a < 1 for a in ages):
+        out.append('Under 1: this week is planned for the rest of the family. Check the ages line of a recipe before giving the baby any of it.')
         out.append('Under 1: no honey and no juice. Ask the pediatrician before first tastes of peanut, tree nuts, sesame or egg.')
     return out
 

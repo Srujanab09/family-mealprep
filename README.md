@@ -14,6 +14,7 @@ A Claude skill that plans a balanced week of Indian family meals from 438 tagged
 
 ## Versions
 
+- **v3.0.1: safer for young kids.** Dishes the youngest child (1 or older) can't eat are left out, "under 4" choking advice shows as a note on the card, and a skipped dish is also skipped inside other dishes. Update if you have a child under 5.
 - **v3.0.0: MCP server.** Other AI apps can use the planner too: see [mcp-server/README.md](mcp-server/README.md). Also fixes the allergy filters: earlier versions let some wheat dishes into gluten-free plans and some paneer, curd and milk dishes into dairy-free plans, so update if you use either.
 - **v2.0.0: Claude plugin.** The repo root is a plugin and a one-plugin marketplace (`.claude-plugin/`), with two shortcuts: `/family-mealprep:plan-week` and `/family-mealprep:grocery-list`.
 - **v1.0.0: skill only.** To get the skill-only version back: `git checkout v1.0.0`, or download it from the repo's Tags page on GitHub.

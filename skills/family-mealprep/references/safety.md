@@ -7,6 +7,7 @@
 - **Allergies the recipes aren't tagged for** (mustard, for example): the script leaves out dishes that name the food, but say that the family should check each recipe.
 
 ## Young kids
+- **Ages on the plan:** the plan leaves out dishes the youngest child aged 1 or older can't eat. Always pass on any "For your 3-year-old" note on a card. For a baby under 1, the plan covers the rest of the family only: check each recipe's `ages` line before giving the baby any of it.
 - **Choking, under 4:** whole nuts and seeds, popcorn-like snacks, whole grapes, raw carrot sticks and raw apple chunks are choking hazards. Grind nuts, crush makhana, cut food to half an inch or smaller and steam hard vegetables.
 - **Honey, under 1:** none, because of infant botulism.
 - **Added sugar, under 2:** none. Jaggery counts as added sugar.

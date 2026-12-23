@@ -121,12 +121,47 @@ def fits(r, p):
     for f in p.get('avoid_foods', []):
         if f.lower() in text:
             return False, []
+    # a skipped dish is skipped wherever it shows up: as the dish itself, or inside another
+    # dish (Upma pesarattu is pesarattu wrapped around rava upma)
+    name_ing = (r['name'] + ' ' + (r.get('ingredients') or '')).lower()
     for s in p.get('skip_dishes', []):
-        if s.lower() in r['name'].lower():
+        if s.strip() and re.search(r'\b' + re.escape(s.lower().strip()) + r'\b', name_ing):
             return False, []
     if is_fried(r) and not p.get('fried_this_week'):
         return False, []
+    ok, age_note = fits_youngest(r, p)
+    if not ok:
+        return False, []
+    if age_note:
+        notes.append(age_note)
     return True, notes
+
+# ---------- ages: every shared dish must suit the youngest child ----------
+ADAPT = re.compile(r'(under \d+\s*:|younger|little ones|toddlers?:|mild (version|batch)|give plain|plain version|'
+                   r'leave [^.;]* (off|out)|without the|can have)', re.I)
+def min_age(r):
+    """Youngest age in years the recipe's `ages` line allows as made (0 when it gives none)."""
+    a = r.get('ages') or ''
+    m = re.search(r'(\d+)\s*(?:years?|yrs?)?\s*\+', a)
+    if m and not re.match(r'\s*(months?)', a[m.end(1):]):
+        return int(m.group(1))
+    return 0
+
+def fits_youngest(r, p):
+    """(ok, note). A dish whose minimum age is above the youngest child is left out, unless its ages line
+    says how to make it for younger kids. That advice, and any "under 4" advice, goes on the card as a note.
+    Babies under 1 eat separately from the family pot, so they don't decide what everyone else can have."""
+    ages = [k['age'] for k in p.get('kids', []) if isinstance(k.get('age'), (int, float)) and k['age'] >= 1]
+    if not ages:
+        return True, ''
+    young = min(ages)
+    a = r.get('ages') or ''
+    note = f'For your {young:g}-year-old: {a}'
+    if min_age(r) <= young:
+        return True, note if any(young < int(n) for n in re.findall(r'\bunder (\d+)', a, re.I)) else ''
+    if ADAPT.search(a) and not re.search(r'\bskip (it|them|for|this)\b|too (firm|hard)', a, re.I):
+        return True, note
+    return False, ''
 
 def like_bonus(r, p):
     text = low(r)
