@@ -99,3 +99,36 @@ def test_nut_advice_reaches_toddler_families_however_it_is_worded():
     lemon_rice = next(r for r in RECIPES.values() if r['name'].startswith('Lemon rice'))
     assert any('peanuts ground or left out' in n for n in planner.fits(lemon_rice, p)[1])
     assert planner.fits(lemon_rice, {**OPEN, 'kids': [{'age': 8}]})[1] == []
+
+
+# ---------- short titles and the week page ----------
+@pytest.mark.parametrize('name, title', [
+    ('Kosambari (moong dal salad)', 'Kosambari'), ('Hemp, banana and ragi smoothie', 'Hemp smoothie'), ('Poori with potato masala', 'Poori'),
+    ('Chapati, sabzi and dal box', 'Chapati box'), ('Boiled eggs, pepper and roti or toast', 'Boiled eggs'), ('Thai-style vegetable green curry', 'Green curry'),
+    ('Curd and fruit cup', 'Curd cup'), ('(only brackets)', '(only brackets)'), ('Plain', 'Plain')])
+def test_short_titles(name, title):
+    assert planner.short(name) == title
+
+
+def test_every_recipe_has_a_short_title():
+    for r in RECIPES.values():
+        assert 0 < len(planner.short(r['name'])) <= 26 and len(planner.short(r['name']).split()) <= 3, r['name']
+
+
+def test_page_shows_the_week_and_escapes_text():
+    plan = planner.suggest(RECIPES, {'family_name': '<script>x</script>', 'kids': [{'age': 2}]}, 3)
+    page = planner.render(plan, RECIPES)
+    assert '<script>x' not in page and page.count('<details class="day"') == 7
+    for icon in set(re.findall(r'href="#i-([a-z]+)"', page)):
+        assert f'id="i-{icon}"' in page
+    for d in plan['days']:
+        assert f'href="#{d["day"].lower()}"' in page and f'id="{d["day"].lower()}"' in page
+        for i in (i for s, m in d['meals'].items() for i in m if not (s == 'dinner' and d['dinner_note'] == 'Same as lunch')):
+            assert planner.e(RECIPES[i]['name']) in page
+            for note in planner.fits(RECIPES[i], plan['profile'])[1]:
+                assert f'<li>{planner.e(note)}</li>' in page   # safety notes are in plain sight
+
+
+def test_page_copes_with_an_empty_week():
+    plan = planner.suggest(RECIPES, {'avoid_foods': ['a'], 'adults': 1}, 1)
+    assert 'Nothing planned' in planner.render(plan, RECIPES) and '–' in planner.summary_table(plan, RECIPES)

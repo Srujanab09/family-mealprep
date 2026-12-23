@@ -7,13 +7,14 @@ A Claude skill that plans a balanced week of Indian family meals from 438 tagged
 - **Asks once, remembers:** seven short questions (who's eating, diet, allergies, dishes to skip, likes, cooking days, what you usually have for dinner). Answers are saved, so next week it only asks "Anything changed?"
 - **Balanced week:** a morning drink, breakfast, lunch, snack and dinner for each day, picked so all five nutrients show up daily.
 - **Cook once or twice a week:** big pots on cooking days, leftovers the next day, and dinner as lunch again, a light meal or a breakfast-style dish.
-- **Week page:** each dish is a card with a color tile, calories, tags and nutrient dots, and a "How to make it" dropdown.
+- **Week page:** the week at a glance in one table, then each day opens to its dishes, with a picture or drawing, calories, nutrients and a "How to make it" dropdown.
 - **Short grocery list:** vegetables, fruit, dals and grains, dairy, seeds and nuts. Pantry staples like oil, salt and spices are left off.
 - **Grocery photo:** send a photo of what you bought and the plan uses it, spoiling items first.
 - **Filters:** veg, egg, non-veg, vegan, no dairy, no added sugar for kids, nut and other allergies, no deep frying most weeks.
 
 ## Versions
 
+- **v3.2.0: a page that is easier to read.** Starts with the whole week in one table of short titles, then opens up day by day, with an icon and a color for each meal. The chat reply starts with the same table.
 - **v3.1.1: safer for young kids.** Dishes the youngest child (1 or older) can't eat are left out, "under 4" choking advice shows as a note on the card, and a skipped dish is also skipped inside other dishes. Update if you have a child under 5.
 - **v3.1.0: your own recipes, tags and pictures.** Anyone who installs this can add them; see below. Bundled recipes can have pictures too: see [skills/family-mealprep/images/README.md](skills/family-mealprep/images/README.md).
 - **v3.0.0: MCP server.** Other AI apps can use the planner too: see [mcp-server/README.md](mcp-server/README.md). Also fixes the allergy filters: earlier versions let some wheat dishes into gluten-free plans and some paneer, curd and milk dishes into dairy-free plans, so update if you use either.
@@ -40,7 +41,7 @@ Say "add my mom's jackfruit curry" and give Claude the recipe. It works out the 
 
 - Your recipes are saved in `~/family-mealprep/my-recipes.json` on your computer. Updates don't touch it, and the plugin and the MCP server share it.
 - **On claude.ai** files don't last between chats, so Claude gives you the file to keep. Add it to your project, or send it along next time.
-- **Pictures:** "use this photo for jackfruit curry" puts a small picture on the card. Pictures are kept in `~/family-mealprep/images/`. Dishes without one show a color tile.
+- **Pictures:** "use this photo for jackfruit curry" puts a small picture on the card. Pictures are kept in `~/family-mealprep/images/`. Dishes without one show a small drawing.
 - To share recipes, send someone the file, and the `images` folder if you have pictures.
 - Allergens are found by looking for known words in the recipe, on top of what you list. It can't see inside packaged food, so check labels.
 

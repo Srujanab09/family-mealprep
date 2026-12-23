@@ -6,6 +6,7 @@ Commands
   check      PLAN.json                                    print each day's nutrients, calories and gaps
   candidates PROFILE.json --slot lunch|breakfast|snack|drink|dinner|side|base
              [--need iron,calcium] [--query text] [--limit 15]   list recipes that fit, for swaps
+  summary    PLAN.json                                    the week at a glance, as a short table for the chat
   render     PLAN.json --out WEEK.html                    build the week page with grocery list and batch plan
   add-recipe    RECIPE.json [--replace]                 add one of the family's own recipes (see references/adding-recipes.md)
   tag           RECIPE_ID "kid favourite" [--remove]    put a tag of the family's own on any recipe
@@ -682,135 +683,226 @@ def batch_plan(plan, R):
         out.append({'day': days[ci]['day'], 'covers': f"{span[0]['day']} to {span[-1]['day']}", 'prep': {k: sorted(v) for k, v in prep.items()}})
     return out
 
-# ---------- page ----------
-PAL = {'red': '#e05a4f', 'orange': '#f0954a', 'yellow': '#f2c94c', 'green': '#5aa65a', 'purple': '#8e6bbf', 'white': '#e9e4da', 'brown': '#a07850'}
-NUT_ABBR = {'protein': 'P', 'fiber': 'F', 'iron': 'Fe', 'calcium': 'Ca', 'omega-3': 'Ω3'}
+# ---------- short titles and the week at a glance ----------
 SLOT_NAME = {'drink': 'Morning drink', 'breakfast': 'Breakfast', 'lunch': 'Lunch', 'snack': 'Snack', 'dinner': 'Dinner'}
+SLOT_SHORT = {**SLOT_NAME, 'drink': 'Drink'}
+# last words that say what a dish is, kept when a name lists its ingredients: "Hemp, banana and ragi smoothie" -> "Hemp smoothie"
+DISH_WORDS = set(_w('smoothie, juice, shot, box, laddu, ladoo, bars, sticks, omelette, paniyaram, batter, chilla, salad, raita, sandwich, chaat, rice, khichdi, pulao, curry, dosa, idli, cookies, crackers, bowl, kootu, cup, powder, water, chapati, upma, poha, sambar, rasam, dal, soup, roll, paratha'))
+FILLER = r'\b(plain|mixed|classic|baked|instant|whole wheat|home-style|homestyle|simple|easy|vegetable|veggie|veg|[a-z]+-style|[a-z]+-stuffed|stovetop|warm|roasted|steamed|eggless|half)\b\s*'
 
+def short(name):
+    """A dish name in a word or two, for the week table."""
+    full = ' '.join(re.sub(r'\([^)]*\)', ' ', name).split()) or name
+    s = re.split(r'\s+(?:with|from|without|for|topped|in)\s+', full, flags=re.I)[0]
+    parts = re.split(r'\s*,\s*|\s+and\s+|\s+or\s+', s)
+    if len(parts) > 1:
+        last = s.split()[-1]
+        s = parts[0] if parts[0].split()[-1].lower() == last.lower() or last.lower() not in DISH_WORDS else f'{parts[0]} {last}'
+    lean = ' '.join(re.sub(FILLER, '', s, flags=re.I).split())
+    if len(lean.split()) > 1: s = lean
+    words = s.split()
+    if len(words) > 3: words = words[-2:]
+    s = ' '.join(words)
+    return s[:1].upper() + s[1:]
+
+def glance(plan, R):
+    """[(day, {meal: short title})]: the main dish of every meal, nothing else."""
+    out = []
+    for d in plan['days']:
+        row = {}
+        for s in SLOTS:
+            ids = [i for i in d['meals'].get(s, []) if i in R]
+            row[s] = 'Lunch again' if ids and s == 'dinner' and d.get('dinner_note') == 'Same as lunch' else short(R[ids[0]]['name']) if ids else '–'
+        out.append((d, row))
+    return out
+
+def summary_table(plan, R):
+    """The week at a glance as a Markdown table, to show in the chat."""
+    lines = ['| Day | ' + ' | '.join(SLOT_SHORT[s] for s in SLOTS) + ' |', '|' + ' --- |' * (len(SLOTS) + 1)]
+    for d, row in glance(plan, R):
+        lines.append(f"| **{d['day'][:3]}** | " + ' | '.join(row[s].replace('|', '/') for s in SLOTS) + ' |')
+    return '\n'.join(lines)
+
+# ---------- page ----------
 def e(s): return html.escape(str(s or ''))
 
-def tile(r):
+# Small drawings, used for the meals and for dishes that have no picture. 24 x 24, in the color of the text around them.
+ICONS = {
+    'drink': '<path opacity=".35" d="M5.5 5h13l-1.6 14.2a2 2 0 0 1-2 1.8H9.1a2 2 0 0 1-2-1.8z"/><path d="M6.2 11h11.6l-.9 8.2a2 2 0 0 1-2 1.8H9.1a2 2 0 0 1-2-1.8z"/><path class="l" d="M12.5 10l1.8-7.5H18"/>',
+    'breakfast': '<path d="M6 14a6 6 0 0 1 12 0z"/><path class="l" d="M12 5V2.5M5.3 7.8 3.5 6M18.7 7.8 20.5 6M2.5 14h1M20.5 14h1M4 17.5h16M8 21h8"/>',
+    'lunch': '<path d="M2.5 11h19a9.5 9.5 0 0 1-6 8.6V21h-7v-1.4A9.5 9.5 0 0 1 2.5 11z"/><path class="l" d="M8.5 8c-1.2-1.7 1.2-2.7 0-4.5M12.5 8c-1.2-1.7 1.2-2.7 0-4.5M16.5 8c-1.2-1.7 1.2-2.7 0-4.5"/>',
+    'snack': '<path opacity=".4" d="M12 2.5a9.5 9.5 0 1 0 9.5 9.5 4 4 0 0 1-4.5-4.2A4.3 4.3 0 0 1 12 2.5z"/><circle cx="8.5" cy="9" r="1.6"/><circle cx="8" cy="15" r="1.5"/><circle cx="13" cy="12.5" r="1.6"/><circle cx="14.5" cy="17.5" r="1.4"/><circle cx="19.5" cy="4" r="1.2"/>',
+    'dinner': '<path d="M20.5 14.8A9 9 0 1 1 9.7 3.2a7.5 7.5 0 0 0 10.8 11.6z"/><path opacity=".6" d="m17 3 .9 2.1L20 6l-2.1.9L17 9l-.9-2.1L14 6l2.1-.9z"/>',
+    'rice': '<path opacity=".45" d="M4.5 11.5C5 7 8.5 4.5 12 4.5s7 2.5 7.5 7z"/><path d="M2.5 12h19a9.5 9.5 0 0 1-6 7.6V21h-7v-1.4a9.5 9.5 0 0 1-6-7.6z"/>',
+    'roti': '<circle opacity=".35" cx="12" cy="12" r="9.5"/><circle class="l" cx="12" cy="12" r="6.8"/><circle cx="9.5" cy="10" r="1.3"/><circle cx="14.5" cy="11" r="1"/><circle cx="11.5" cy="14.8" r="1.2"/>',
+    'leaf': '<path opacity=".45" d="M20.5 3.5C10 3 4 8 4 14.5c0 2 .8 3.7 2 5C16 20.5 21 14 20.5 3.5z"/><path class="l" d="M3.5 21.5C7 15 11 11.5 16 8.5"/>',
+    'egg': '<path opacity=".35" d="M12 2.5c4 0 9 3.5 9 9s-3 5-4.5 7.5S11 22 7.5 20 2.5 15.5 3 11.5 7.5 2.5 12 2.5z"/><circle cx="12" cy="11.5" r="4.2"/>',
+    'sandwich': '<path opacity=".45" d="M3 9.5C3 6 7 4 12 4s9 2 9 5.5z"/><path class="l" d="M3 12.5c1.5 1.5 3 1.5 4.5 0s3-1.5 4.5 0 3 1.5 4.5 0 3-1.5 4.5 0"/><path d="M3 15.5h18V18a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 18z"/>',
+    'idli': '<ellipse opacity=".45" cx="12" cy="7.5" rx="6" ry="3.8"/><ellipse cx="7.5" cy="13.5" rx="5.2" ry="3.5"/><ellipse cx="17" cy="13.5" rx="4.8" ry="3.5"/><path class="l" d="M2.5 19.5h19"/>',
+    'dosa': '<path opacity=".45" d="M4 18.5 15.5 4a3 3 0 0 1 4.7 3.7L8.7 22z"/><ellipse cx="6.3" cy="20" rx="2.9" ry="2.3" transform="rotate(38 6.3 20)"/><path class="l" d="m10 14.5 2.5 2M13.5 10l2.5 2"/>',
+    'ball': '<circle opacity=".45" cx="12" cy="8" r="4.8"/><circle cx="7" cy="16" r="4.8"/><circle cx="17" cy="16" r="4.8"/>',
+    'fruit': '<path d="M12 7.5c3-2 8.5-.8 8.5 5S16 22 12 20.5C8 22 3.5 18.3 3.5 12.5s5.5-7 8.5-5z"/><path opacity=".5" d="M12.5 6c0-2.5 1.5-4 4.5-4 0 2.5-1.5 4-4.5 4z"/>',
+    'pot': '<path d="M4 10h16v7.5a3.5 3.5 0 0 1-3.5 3.5h-9A3.5 3.5 0 0 1 4 17.5z"/><path class="l" d="M2 12.5h2M20 12.5h2M4 7h16M12 7V4.5"/>',
+}
+DISH_ICONS = [   # first match in the dish name wins
+    ('sandwich', r'sandwich|toast|burger|pav\b'), ('egg', r'\begg|omelette|anda\b'), ('idli', r'idli|paniyaram|paddu|dhokla|vada\b|kozhukattai|muthia'),
+    ('dosa', r'dosa|chilla|adai|pesarattu|uttapam|pancake|omelet|roll\b|appam'), ('ball', r'laddu|ladoo|laddoo|\bball|bites|urundai|kabab|cutlet|pakora|manchurian|bonda'),
+    ('fruit', r'fruit|apple|banana|mango|papaya|guava'), ('roti', r'roti|rotti|chapati|paratha|thepla|phulka|poori|puri\b|naan|kulcha|bhakri|thalipeeth|khakhra|luchi'),
+    ('leaf', r'salad|raita|kosambari|koshimbir|poriyal|sticks|greens|sprouts|kachumber|thoran|fry\b'),
+    ('rice', r'rice|pulao|khichdi|biryani|poha|upma|pongal|sadam|bath\b|quinoa|dalia|bowl')]
+TILES = {'red': ('#fbd9d2', '#a12c1b'), 'orange': ('#ffdfbf', '#a34a00'), 'yellow': ('#ffecad', '#7d5700'), 'green': ('#d8efc8', '#2f6418'),
+         'purple': ('#e9dbf5', '#65358c'), 'white': ('#efe9dc', '#6b5a38'), 'brown': ('#ecd9c6', '#74451d')}
+
+def icon(name): return f'<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-{name}"/></svg>'
+
+def tile(r, slot):
+    """The dish's picture with its meal's icon on the corner, or a drawing of that kind of dish in the dish's own color."""
     pic = picture(r)
-    if pic: return f'<img class="tile pic" src="{pic}" alt="{e(r["name"])}">'
-    cols = [PAL[c] for c in r['tags']['colors_list']] or ['#cfc6b8']
-    if len(cols) == 1: cols = cols * 2
-    initials = ''.join(w[0] for w in re.findall(r'[A-Za-z]+', r['name'])[:2]).upper()
-    return f'<div class="tile" style="background:linear-gradient(135deg,{",".join(cols)})">{e(initials)}</div>'
+    if pic: return f'<div class="shot"><img class="tile pic" src="{pic}" alt="{e(r["name"])}"><span class="mark">{icon(slot)}</span></div>'
+    colors = r['tags']['colors_list']
+    bg, ink = TILES[next((c for c in colors if c not in ('white', 'brown')), colors[0] if colors else 'white')]
+    kind = 'drink' if r['meal'] == 'drink' else next((k for k, words in DISH_ICONS if re.search(words, r['name'].lower())), 'snack' if r['meal'] == 'snack' else 'lunch')
+    return f'<div class="tile" style="background:{bg};color:{ink}">{icon(kind)}</div>'
 
 def key_tags(r, p):
     t = r['tags']; out = [t.get('diet', '').split(' (')[0]]
     if (t.get('no_added_sugar') or '').startswith('yes'): out.append('No added sugar')
     if (t.get('nut_free') or '').startswith('yes'): out.append('Nut-free')
     if (t.get('dairy') or '') == 'no': out.append('Dairy-free')
-    return out[:3]
+    return out
 
-def card(r, p, extra=''):
-    t = r['tags']
-    dots = ''.join(f'<span class="dot {"on" if n in t["nutrients"] else ""}" title="{n}">{NUT_ABBR[n]}</span>' for n in NUTS)
-    ok, notes = fits(r, p)
-    swaps = ''.join(f'<li>{e(x)}</li>' for x in notes)
-    if r.get('clean_swap'): swaps += f'<li>Clean swap: {e(r["clean_swap"])}</li>'
-    det = f'''<details><summary>How to make it</summary>
-<p><b>Ingredients:</b> {e(r.get("ingredients"))}</p><p><b>Steps:</b> {e(r.get("steps"))}</p>
-<p><b>Time:</b> {e(r.get("time"))}</p><p><b>Keeps:</b> {e(r.get("keeps"))}</p>
-{f"<p><b>Ages:</b> {e(r.get('ages'))}</p>" if r.get('ages') else ''}{f"<ul class='notes'>{swaps}</ul>" if swaps else ''}</details>'''
-    return f'''<div class="card">{tile(r)}<div class="body"><div class="name">{e(r["name"])}{extra}</div>
-<div class="line">{e(r.get("good_for"))}</div>
-<div class="meta">about {e(t.get("kcal"))} kcal · {" · ".join(e(x) for x in key_tags(r, p))}</div><div class="dots">{dots}</div>{det}</div></div>'''
+def as_list(text, tag, parts):
+    parts = [x.strip() for x in parts if x.strip(' .')]
+    return f'<{tag}>' + ''.join(f'<li>{e(x[:1].upper() + x[1:])}</li>' for x in parts) + f'</{tag}>' if len(parts) > 1 else f'<p>{e(text)}</p>'
 
-CSS = '''body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;background:#faf8f4;color:#2a2a2a}
-.wrap{max-width:1180px;margin:0 auto;padding:20px}h1{margin:0 0 4px;font-size:26px}h2{margin:28px 0 10px;font-size:20px}
-.sub{color:#666;margin-bottom:14px}.answers{background:#fff;border:1px solid #e6e0d6;border-radius:10px;padding:10px 14px;font-size:14px;margin-bottom:10px}.answers summary{font-weight:600;cursor:pointer}.answers ol{margin:8px 0 0;padding-left:20px}.answers li{margin:2px 0}.answers .q{color:#666}
-.prof{background:#fff;border:1px solid #e6e0d6;border-radius:10px;padding:10px 14px;font-size:14px}
-.day{background:#fff;border:1px solid #e6e0d6;border-radius:12px;margin:16px 0;padding:12px}
-.dayhead{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px}.dayhead h3{margin:0;font-size:18px}
-.badge{font-size:12px;background:#eef6ee;color:#2f6b2f;border-radius:999px;padding:2px 9px;margin-left:6px}
-.meals{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:10px}
-.slot{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#8a7f70;margin-bottom:4px}
-.card{display:flex;gap:8px;border:1px solid #eee7dc;border-radius:10px;padding:8px;margin-bottom:6px;background:#fffdf9}
-.tile{flex:0 0 46px;height:46px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.35)}
-/*pic*/.body{min-width:0;flex:1}.name{font-weight:600;font-size:14px}.line{font-size:12px;color:#555;margin:2px 0}
-.meta{font-size:11px;color:#777}.dots{margin:4px 0}.dot{display:inline-block;font-size:10px;min-width:18px;text-align:center;border-radius:999px;padding:1px 4px;margin-right:2px;background:#eee;color:#aaa}
-.dot.on{background:#2f7d5b;color:#fff}details{font-size:12px;margin-top:4px}summary{cursor:pointer;color:#2f6b8f}details p{margin:4px 0}
-.notes{margin:4px 0;padding-left:16px;color:#7a5a1f}.balance{margin-top:8px;font-size:13px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.ok{background:#e6f4ea;color:#1e6b35;border-radius:6px;padding:2px 8px}.no{background:#fdecea;color:#a1332a;border-radius:6px;padding:2px 8px}
-.kc{color:#555;margin-left:auto}.groc{columns:2;column-gap:28px}.gsec{break-inside:avoid;margin-bottom:14px}
-.gsec h4{margin:6px 0}.gsec label{display:block;font-size:14px;margin:3px 0}.uf{font-size:11px;background:#fff3d6;color:#8a5a00;border-radius:4px;padding:0 5px;margin-left:4px}
-.hv{font-size:11px;background:#e8f0fb;color:#2b5a9a;border-radius:4px;padding:0 5px;margin-left:4px}.uses{color:#888;font-size:12px}
-.batch{background:#fff;border:1px solid #e6e0d6;border-radius:10px;padding:10px 14px;margin-bottom:10px}.small{font-size:12px;color:#777}
-@media(max-width:900px){.meals{grid-template-columns:1fr 1fr}.groc{columns:1}}@media(max-width:560px){.meals{grid-template-columns:1fr}}
-@media print{details{display:none}.day{break-inside:avoid}}'''
+def recipe(r, p):
+    ing = (r.get('ingredients') or '').strip(); steps = (r.get('steps') or '').strip()
+    # one ingredient a line, unless the text has parts of its own ("Luchi: ... Aloo dum: ...")
+    split = [] if re.search(r':|\.\s', ing) else re.split(r'[,;]\s*(?![^(]*\))', ing.rstrip('.'))
+    each_step = re.split(r'(?<=[.!?])\s+(?=[A-Z])', steps)
+    facts = ''.join(f'<div><dt>{k}</dt><dd>{e(v[:1].upper() + v[1:])}</dd></div>' for k, v in (
+        ('Time', r.get('time')), ('Keeps', r.get('keeps')), ('Ages', r.get('ages')), ('Lighter swap', r.get('clean_swap')), ('Good to know', ', '.join(x for x in key_tags(r, p) if x))) if v)
+    return (f'<details class="how"><summary>How to make it</summary><div class="recipe"><div><h5>Ingredients</h5>{as_list(ing, "ul", split)}</div>'
+            f'<div><h5>Steps</h5>{as_list(steps, "ol", each_step)}</div><dl>{facts}</dl></div></details>')
+
+def dish(r, p, slot, leftover=False):
+    notes = ''.join(f'<li>{e(x)}</li>' for x in fits(r, p)[1])
+    good = ' '.join((r.get('good_for') or '').split()); good = good[:1].upper() + good[1:]
+    nuts = ''.join(f'<li>{n.capitalize()}</li>' for n in NUTS if n in r['tags']['nutrients'])
+    return (f'<div class="dish">{tile(r, slot)}<div class="what"><h4>{e(r["name"])}{" <span class=tag>Leftover</span>" if leftover else ""}</h4>'
+            f'<p>{e(good)}</p>{f"<ul class=notes>{notes}</ul>" if notes else ""}</div>'
+            f'<div class="facts"><b>{e(r["tags"].get("kcal"))} kcal</b><ul class="nuts">{nuts}</ul></div>{recipe(r, p)}</div>')
+
+LIGHT = '--bg:#fff;--soft:#f6f4ef;--ink:#231a14;--mute:#665a50;--line:#e5dfd5;--top:#ffc93c;--topink:#2b1a08;--link:#8a3a00;--good:#23691f;--goodbg:#e2f3d9;--warn:#7a4a00;--warnbg:#fff1cf;--drink:#0b7568;--breakfast:#a85a00;--lunch:#b3331f;--snack:#7a3f9d;--dinner:#2d4f99'
+DARK = '--bg:#1b1613;--soft:#28211d;--ink:#f6efe6;--mute:#c0b2a4;--line:#42382f;--top:#e0a816;--topink:#241503;--link:#ffc06b;--good:#a9de97;--goodbg:#24391f;--warn:#ffd68a;--warnbg:#3f3014;--drink:#63d1c1;--breakfast:#ffb454;--lunch:#ff9480;--snack:#d3a2f0;--dinner:#9cb8ff'
+CSS = ':root{color-scheme:light;' + LIGHT + '}@media(prefers-color-scheme:dark){:root{color-scheme:dark;' + DARK + '}}:root[data-theme=light]{color-scheme:light;' + LIGHT + '}:root[data-theme=dark]{color-scheme:dark;' + DARK + '}' + '''
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:12px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 ui-rounded,"SF Pro Rounded","Nunito",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1140px;margin:0 auto;padding:0 20px}h1,h2,h3,h4,h5,p,ul,ol,dl,dd{margin:0;padding:0}ul{list-style:none}
+.i{width:24px;height:24px;fill:currentColor;flex:none}.l{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+header{background:var(--top);color:var(--topink);padding:26px 0 22px}h1{font-size:clamp(28px,5vw,42px);line-height:1.08;letter-spacing:-.02em;text-wrap:balance}
+header p{margin-top:8px;font-size:17px}nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+nav a{color:inherit;border:1.5px solid currentColor;border-radius:99px;padding:8px 16px;text-decoration:none;font-weight:600;font-size:15px}nav a:hover{background:var(--topink);color:var(--top)}
+h2{font-size:26px;line-height:1.2;letter-spacing:-.01em}section{padding:30px 0 6px}.lead{color:var(--mute);margin:4px 0 16px;max-width:70ch}
+.bar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 16px;margin-bottom:14px}
+button{font:600 15px/1 inherit;font-family:inherit;color:var(--link);background:none;border:1.5px solid var(--line);border-radius:99px;padding:12px 18px;cursor:pointer}
+a:focus-visible,summary:focus-visible,button:focus-visible{outline:3px solid var(--dinner);outline-offset:2px;border-radius:8px}
+.drink{--c:var(--drink)}.breakfast{--c:var(--breakfast)}.lunch{--c:var(--lunch)}.snack{--c:var(--snack)}.dinner{--c:var(--dinner)}
+.week{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:14px}.week th,.week td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:middle;overflow-wrap:break-word}
+.week thead th{color:var(--c);font-size:15px;border-bottom:2px solid var(--line)}.week thead .i{display:block;width:30px;height:30px;margin-bottom:3px}.week thead td{border-bottom:2px solid var(--line)}
+.week tbody th{font-size:17px}.week tbody a{color:var(--ink);text-decoration:none;display:flex;align-items:center;gap:6px}.week tbody a:hover{color:var(--link);text-decoration:underline}.week tbody a .i{width:20px;height:20px;color:var(--link)}
+.week td{font-size:16px}.week td .i{display:none}.week .again{color:var(--mute)}.key{display:flex;align-items:center;gap:6px;color:var(--mute);font-size:14px;margin-top:10px}.key .i{width:18px;height:18px;color:var(--link)}
+.day{border:1px solid var(--line);border-radius:16px;margin-bottom:12px;overflow:clip}.day>summary{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:14px 18px;cursor:pointer;list-style:none;background:var(--soft)}
+summary::-webkit-details-marker{display:none}.day>summary h3{font-size:20px;min-width:7.2em}.day>summary::after{content:"";width:9px;height:9px;border:solid var(--mute);border-width:0 2.5px 2.5px 0;transform:rotate(45deg);margin:-5px 4px 0 6px;transition:transform .15s}.day[open]>summary::after{transform:rotate(225deg);margin-top:5px}
+.day .kc{margin-left:auto;color:var(--mute);font-size:15px}.tag{display:inline-block;font-size:13px;font-weight:600;line-height:1.3;border-radius:99px;padding:3px 10px;background:var(--warnbg);color:var(--warn);vertical-align:middle}.tag.good{background:var(--goodbg);color:var(--good)}
+.meal{display:grid;grid-template-columns:132px 1fr;gap:4px 18px;padding:16px 18px;border-top:1px solid var(--line)}.meal>h4{color:var(--c);display:flex;flex-direction:column;gap:4px;font-size:16px}.meal>h4 .i{width:36px;height:36px}
+.dish{display:grid;grid-template-columns:64px 1fr 210px;gap:2px 14px;align-items:start}.dish+.dish{margin-top:14px;padding-top:14px;border-top:1px dashed var(--line)}
+.tile{width:64px;height:64px;border-radius:14px;display:grid;place-items:center}.tile .i{width:40px;height:40px}.shot{position:relative;width:64px}.pic{object-fit:cover;display:block}
+.mark{position:absolute;right:-7px;bottom:-7px;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--bg);color:var(--c);box-shadow:0 1px 3px #0005}.mark .i{width:18px;height:18px}
+.dish h4{font-size:18px;line-height:1.3}.dish p{color:var(--mute);font-size:15px}.notes{margin-top:6px}.notes li{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:5px 10px;font-size:14px;margin-top:4px;width:fit-content}
+.facts{text-align:right;font-size:15px}.nuts{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px;margin-top:4px}.nuts li{font-size:13px;color:var(--good);background:var(--goodbg);border-radius:99px;padding:1px 9px}
+.how{grid-column:2/-1}.how>summary{display:inline-flex;align-items:center;min-height:40px;color:var(--link);font-weight:600;font-size:15px;cursor:pointer;list-style:none}.how>summary::before{content:"+";font-size:20px;width:18px}.how[open]>summary::before{content:"–"}
+.recipe{display:grid;grid-template-columns:2fr 3fr;gap:16px 28px;background:var(--soft);border-radius:12px;padding:16px 18px;margin:2px 0 6px}.recipe h5{font-size:15px;margin-bottom:4px}.recipe p,.recipe li{font-size:15px;color:var(--ink)}.recipe li{margin-bottom:3px}.recipe ul{list-style:disc;padding-left:18px}.recipe ol{padding-left:20px}
+.recipe dl{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 28px;font-size:14px;border-top:1px solid var(--line);padding-top:12px}.recipe dl div{flex:1 1 150px}.recipe dt{font-weight:700}.recipe dd{color:var(--mute)}
+.foot{padding:12px 18px;border-top:1px solid var(--line);font-size:15px;color:var(--mute)}
+.groc{columns:3 260px;column-gap:32px}.groc>div{break-inside:avoid;padding-bottom:20px}.groc h3,.cook h3{font-size:18px;margin-bottom:4px}
+.groc label{display:flex;align-items:center;flex-wrap:wrap;gap:2px 8px;min-height:40px;border-bottom:1px solid var(--line);cursor:pointer}.groc input{width:20px;height:20px;margin:0;accent-color:var(--good)}.groc input:checked+span{text-decoration:line-through;color:var(--mute)}.groc small{color:var(--mute);font-size:14px;margin-left:auto}
+.cook{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}.cook>div{background:var(--soft);border-radius:16px;padding:18px}.cook h3{display:flex;align-items:center;gap:8px}.cook h3 .i{color:var(--link)}.cook li{margin-top:10px}.cook li b{display:block;font-size:15px}.cook li span{color:var(--mute);font-size:15px}
+.answers>summary{cursor:pointer;font-weight:600;color:var(--link);min-height:44px;display:flex;align-items:center}.answers dl{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;font-size:15px}.answers dt{color:var(--mute)}.end{color:var(--mute);font-size:14px;padding:10px 0 40px;max-width:80ch}
+@media(max-width:820px){.dish{grid-template-columns:64px 1fr}.facts{grid-column:2;text-align:left;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}.nuts{justify-content:flex-start;margin:0}.recipe{grid-template-columns:1fr}.meal{grid-template-columns:1fr;gap:12px}.meal>h4{flex-direction:row;align-items:center;font-size:17px}.meal>h4 .i{width:26px;height:26px}}
+@media(max-width:680px){.wrap{padding:0 16px}nav{gap:6px}nav a{padding:8px 11px;font-size:14px}.week thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}.week,.week tbody{display:block}.week tr{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;padding:12px 0;border-bottom:1px solid var(--line)}.week th,.week td{border:0;padding:3px 0}.week tbody th{grid-column:1/-1}.week td{display:flex;gap:7px;align-items:center;font-size:15px;line-height:1.3}.week td .i{display:block;width:21px;height:21px;color:var(--c)}
+.day>summary h3{min-width:0}.meal{padding:14px}.how{grid-column:1/-1}.answers dl{grid-template-columns:1fr}.answers dd{margin-bottom:8px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{nav,button,.how>summary{display:none}header{padding:0;background:none;color:#000}.day,.dish{break-inside:avoid}}'''
+
+SCRIPT = '''{const days=[...document.querySelectorAll('.day')],all=document.getElementById('all');
+const label=()=>{all.textContent=days.every(d=>d.open)?'Close all days':'Open all days'};
+const show=()=>{const d=location.hash.length>1&&document.getElementById(location.hash.slice(1));if(d&&d.matches('.day')){d.open=true;d.scrollIntoView()}};
+all.hidden=false;all.onclick=()=>{const o=!days.every(d=>d.open);days.forEach(d=>{d.open=o});label()};
+days.forEach(d=>d.addEventListener('toggle',label));addEventListener('hashchange',show);
+document.querySelectorAll('.week a').forEach(a=>a.addEventListener('click',()=>{const d=document.getElementById(a.hash.slice(1));if(d)d.open=true}));
+addEventListener('beforeprint',()=>days.forEach(d=>{d.open=true}));show();label()}'''
 
 DINNER_TEXT = {'same': 'Lunch again: cook once, eat twice', 'light': 'Something fresh and light', 'breakfast': 'A breakfast-style dish, like dosa or upma', 'mix': 'A mix: lunch again on cooking days, light or breakfast-style on other days'}
 
+def join_and(xs):
+    xs = [str(x) for x in xs]
+    return ' and '.join([', '.join(xs[:-1]), xs[-1]] if len(xs) > 1 else xs)
+
 def answers_box(p, who):
-    """The family's answers to the first questions, shown at the top of the page."""
-    diet = p.get('diet', 'veg').capitalize()
+    """The family's answers to the first questions, folded away at the end of the page."""
     lim = [x for x, k in (('no dairy', 'no_dairy'), ('no added sugar for kids', 'kids_no_added_sugar'), ('no added sugar', 'no_added_sugar')) if p.get(k)]
-    avoid = list(p.get('allergies', [])) + list(p.get('avoid_foods', []))
-    rows = [
-        ("Who's eating?", who),
-        ('Diet?', diet + (', ' + ', '.join(lim) if lim else '')),
-        ('Allergies or foods to avoid?', ', '.join(avoid) or 'none'),
-        ('One or two dishes to skip?', ', '.join(p.get('skip_dishes', [])) or 'none'),
-        ('What do you enjoy?', ', '.join(p.get('likes', [])) or 'a mix'),
-        ('Which days do you cook?', ', '.join(p.get('cooking_days', ['Sunday', 'Wednesday']))),
-        ('What do you usually have for dinner?', DINNER_TEXT.get(p.get('dinner_style', 'mix'), DINNER_TEXT['mix'])),
-    ]
-    li = ''.join(f'<li><span class="q">{e(q)}</span> {e(a)}</li>' for q, a in rows)
-    return (f'<details class="answers" open><summary>Your family\'s answers</summary><ol>{li}</ol>'
-            f'<div class="small">Saved, so you won\'t be asked again. To change any answer, just say so, for example "we\'re vegan now".</div></details>')
+    avoid = list(p.get('allergies', [])) + list(p.get('avoid_foods', [])); tgt = p.get('daily_kcal_target')
+    rows = [("Who's eating", who), ('Diet', ', '.join([p.get('diet', 'veg').capitalize()] + lim)), ('Allergies and foods to avoid', ', '.join(avoid) or 'None'),
+            ('Dishes to skip', ', '.join(p.get('skip_dishes', [])) or 'None'), ('What you enjoy', ', '.join(p.get('likes', [])) or 'A mix'),
+            ('Cooking days', join_and(p.get('cooking_days', ['Sunday', 'Wednesday']))), ('Usual dinner', DINNER_TEXT.get(p.get('dinner_style', 'mix'), DINNER_TEXT['mix']))]
+    if tgt: rows.append(('Calorie target', f'About {tgt:,} kcal per adult a day'))
+    return ('<details class="answers"><summary>Your family\'s answers</summary><dl>' + ''.join(f'<dt>{e(q)}</dt><dd>{e(a)}</dd>' for q, a in rows)
+            + '</dl><p class="end">Saved, so you won\'t be asked again. To change one, just say so, for example "we\'re vegan now".</p></details>')
 
 def render(plan, R):
-    p = plan['profile']; tgt = p.get('daily_kcal_target')
-    kids = p.get('kids', [])
-    who = f"{p.get('adults', 2)} adults" + (f", {len(kids)} kids (ages {', '.join(str(k.get('age')) for k in kids)})" if kids else '')
-    rules = [p.get('diet', 'veg').capitalize()]
-    if p.get('no_dairy'): rules.append('no dairy')
-    if p.get('kids_no_added_sugar'): rules.append('no added sugar for kids')
-    if p.get('allergies'): rules.append('avoid ' + ', '.join(p['allergies']))
-    if p.get('avoid_foods'): rules.append('no ' + ', '.join(p['avoid_foods']))
-    if p.get('skip_dishes'): rules.append('skipping ' + ', '.join(p['skip_dishes']))
-    css = CSS.replace('/*pic*/', '.pic{flex-basis:64px;width:64px;height:64px;object-fit:cover}\n' if any(picture(R[i]) for d in plan['days'] for m in d['meals'].values() for i in m if i in R) else '')
-    parts = [f'<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(p.get("family_name","Family"))} week plan</title><style>{css}</style></head><body><div class="wrap">',
-             f'<h1>{e(p.get("family_name","Your family"))}: week plan</h1><div class="sub">Balanced for protein, fiber, iron, calcium and omega-3 each day. Tap "How to make it" on any card for the recipe.</div>',
-             answers_box(p, who),
-             f'<div class="prof"><b>Family:</b> {e(who)} · <b>Food rules:</b> {e("; ".join(rules))} · <b>Cooking days:</b> {e(", ".join(p.get("cooking_days", ["Sunday","Wednesday"])))}'
-
-             f'{" · <b>Calorie target:</b> about " + e(tgt) + " kcal per adult a day" if tgt else ""}<br><span class="small">Calories are per adult serving. Rough kid portions: under 5 about a third to half, 5 to 12 about half to three quarters, teens about the same as an adult.</span></div>']
-    for d in plan['days']:
+    p = plan['profile']; tgt = p.get('daily_kcal_target'); kids = p.get('kids', []); n = p.get('adults', 2)
+    who = f"{n} adult{'s' if n != 1 else ''}" + (f" and {len(kids)} kid{'s' if len(kids) != 1 else ''} (age{'s' if len(kids) != 1 else ''} {join_and(k.get('age') for k in kids)})" if kids else '')
+    family = p.get('family_name') or 'Your family'
+    parts = [f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(family)} week plan</title><style>{CSS}</style></head><body>',
+             '<svg width="0" height="0" style="position:absolute" aria-hidden="true">' + ''.join(f'<symbol id="i-{k}" viewBox="0 0 24 24">{v}</symbol>' for k, v in ICONS.items()) + '</svg>',
+             f'<header><div class="wrap"><h1>{e(family)}: this week\'s meals</h1><p>{e(who)}. {e(p.get("diet", "veg").capitalize())}. Cook on {e(join_and(p.get("cooking_days", ["Sunday", "Wednesday"])))}.</p>',
+             '<nav><a href="#week">Week</a><a href="#days">Recipes</a><a href="#groceries">Groceries</a><a href="#cooking">Cooking</a></nav></div></header><main class="wrap">',
+             '<section id="week"><h2>The week at a glance</h2><table class="week"><thead><tr><td></td>' + ''.join(f'<th scope="col" class="{s}">{icon(s)}{SLOT_SHORT[s]}</th>' for s in SLOTS) + '</tr></thead><tbody>']
+    for d, row in glance(plan, R):
+        parts.append(f'<tr><th scope="row"><a href="#{e(d["day"].lower())}">{e(d["day"])}{icon("pot") if d["cook_day"] else ""}</a></th>'
+                     + ''.join(f'<td class="{s}{" again" if row[s] == "Lunch again" else ""}">{icon(s)}<span>{e(row[s])}</span></td>' for s in SLOTS) + '</tr>')
+    parts.append(f'</tbody></table><p class="key">{icon("pot")} Cooking day. Tap a day to see its recipes.</p></section>'
+                 '<section id="days"><div class="bar"><h2>Day by day</h2><button id="all" type="button" hidden>Open all days</button></div>')
+    for k, d in enumerate(plan['days']):
         have, miss, kcal = day_summary(plan, R, d)
-        parts.append(f'<div class="day"><div class="dayhead"><h3>{e(d["day"])}{"<span class=badge>Cooking day</span>" if d["cook_day"] else ""}</h3></div><div class="meals">')
+        state = f'<span class="tag">Missing {e(join_and(miss))}</span>' if miss else '<span class="tag good">All 5 nutrients</span>'
+        parts.append(f'<details class="day" id="{e(d["day"].lower())}"{" open" if k == 0 else ""}><summary><h3>{e(d["day"])}</h3>{state}{"<span class=tag>Cooking day</span>" if d["cook_day"] else ""}<span class="kc">about {kcal:,} kcal per adult</span></summary>')
         for s in SLOTS:
-            parts.append(f'<div><div class="slot">{SLOT_NAME[s]}</div>')
-            ids = d['meals'].get(s, [])
-            if s == 'dinner' and d.get('dinner_note') == 'Same as lunch':
-                parts.append(f'<div class="card"><div class="body"><div class="name">Same as lunch</div><div class="line">Cook once, eat twice: {e(", ".join(R[i]["name"] for i in ids if i in R))}</div></div></div>')
+            ids = [i for i in d['meals'].get(s, []) if i in R]
+            if s == 'dinner' and ids and d.get('dinner_note') == 'Same as lunch':
+                body = f'<div class="what dish" style="display:block"><h4>Lunch again</h4><p>Cook once, eat twice: {e(join_and(short(R[i]["name"]) for i in ids))}.</p></div>'
             else:
-                for i in ids:
-                    if i in R:
-                        extra = ' <span class="small">(leftover)</span>' if s == 'lunch' and d.get('lunch_is_leftover') and i == ids[0] else ''
-                        parts.append(card(R[i], p, extra))
-            parts.append('</div>')
-        for a in d.get('add_ons', []):
-            parts.append(f'<div class="small" style="margin-top:6px">➕ {e(a)}</div>')
-        bal = ''.join(f'<span class="ok">✓ {n}</span>' for n in have) + ''.join(f'<span class="no">✗ {n}</span>' for n in miss)
-        parts.append(f'</div><div class="balance">{bal}<span class="kc">about {kcal} kcal per adult{f" (target {e(tgt)})" if tgt else ""}{" · add an extra roti, rice or fruit to reach it" if tgt and kcal < 0.85*tgt else ""}</span></div></div>')
+                body = ''.join(dish(R[i], p, s, s == 'lunch' and d.get('lunch_is_leftover') and i == ids[0]) for i in ids) or '<p class="lead">Nothing planned</p>'
+            parts.append(f'<div class="meal {s}"><h4>{icon(s)}{SLOT_NAME[s]}</h4><div>{body}</div></div>')
+        foot = [e(a) + '.' for a in d.get('add_ons', [])]
+        if tgt and kcal < 0.85 * tgt: foot.append(f'About {tgt - kcal:,} kcal under your {tgt:,} target. Add a roti, rice, millet or fruit.')
+        parts.append((f'<p class="foot">{"<br>".join(foot)}</p>' if foot else '') + '</details>')
     groc, people = grocery(plan, R)
-    parts.append(f'<h2>Grocery list</h2><div class="small">For about {fmt(people)} adult-size portions. Amounts are rough totals from the recipes; round up to what the store sells. <span class="uf">use first</span> spoils fast, so cook it early in the week. <span class="hv">you have it</span> came from your pantry list. Oil, salt, spices and other pantry staples are left off, since most homes have them.</div><div class="groc">')
+    parts.append(f'</section><section id="groceries"><h2>Groceries</h2><p class="lead">For about {fmt(people)} adult-size portions. Amounts are rough, so round up. Oil, salt, spices and other pantry staples are left off. <span class="tag">Use first</span> means it spoils fast. <span class="tag good">Have it</span> means you said it\'s at home.</p><div class="groc">')
     for sec, items in groc.items():
         if not items or sec == 'Pantry staples': continue   # oil, salt, spices: assumed already at home
-        parts.append(f'<div class="gsec"><h4>{e(sec)}</h4>')
+        parts.append(f'<div><h3>{e(sec)}</h3>')
         for it in items:
-            tags = ('<span class="uf">use first</span>' if it['use_first'] else '') + ('<span class="hv">you have it</span>' if it['have'] else '')
-            q = f' · {e(it["qty"])}' if it['qty'] else ''
-            parts.append(f'<label title="For: {e(", ".join(it["uses"]))}"><input type="checkbox"> {e(it["name"].capitalize())}{q}{tags}</label>')
+            tags = ('<span class="tag">Use first</span>' if it['use_first'] else '') + ('<span class="tag good">Have it</span>' if it['have'] else '')
+            qty = f'<small>{e(it["qty"])}</small>' if it['qty'] else ''
+            parts.append(f'<label title="For: {e(", ".join(it["uses"]))}"><input type="checkbox"><span>{e(it["name"].capitalize())}</span>{tags}{qty}</label>')
         parts.append('</div>')
-    parts.append('</div><h2>Batch cooking plan</h2>')
+    parts.append('</div></section><section id="cooking"><h2>Cooking plan</h2><p class="lead">What to get done on each cooking day.</p><div class="cook">')
     for b in batch_plan(plan, R):
-        parts.append(f'<div class="batch"><b>{e(b["day"])}</b> <span class="small">covers {e(b["covers"])}</span><ul>' +
-                     ''.join(f'<li>{e(k)}: {e(", ".join(v))}</li>' for k, v in b['prep'].items()) + '</ul></div>')
-    parts.append('<p class="small">Want a change? Ask to swap any meal, for example "swap Tuesday lunch", and the day stays balanced. Calories and nutrients are rough guides from the recipe ingredients, not lab values.</p></div></body></html>')
+        parts.append(f'<div><h3>{icon("pot")}{e(b["day"])}</h3><p class="lead" style="margin:0">Covers {e(b["covers"])}</p><ul>' + ''.join(f'<li><b>{e(k)}</b><span>{e(", ".join(v))}</span></li>' for k, v in b['prep'].items()) + '</ul></div>')
+    parts.append(f'</div></section><section>{answers_box(p, who)}<p class="end">Want a change? Ask to swap any meal, for example "swap Tuesday lunch". Calories are for one adult serving: children under 5 need about a third to half, ages 5 to 12 about half to three quarters. '
+                 f'Calories and nutrients are rough guides from the ingredients, not lab values.</p></section></main><script>{SCRIPT}</script></body></html>')
     return '\n'.join(parts)
 
 # ---------- candidates ----------
@@ -837,6 +929,7 @@ def main():
     sp = ap.add_subparsers(dest='cmd', required=True)
     a = sp.add_parser('suggest'); a.add_argument('profile'); a.add_argument('--out', required=True); a.add_argument('--seed', type=int, default=1)
     a = sp.add_parser('check'); a.add_argument('plan')
+    a = sp.add_parser('summary'); a.add_argument('plan')
     a = sp.add_parser('render'); a.add_argument('plan'); a.add_argument('--out', required=True)
     a = sp.add_parser('candidates'); a.add_argument('profile'); a.add_argument('--slot', required=True); a.add_argument('--need', default='')
     a.add_argument('--query', default=''); a.add_argument('--limit', type=int, default=15)
@@ -879,6 +972,8 @@ def run(args):
         json.dump(plan, open(args.out, 'w', encoding='utf-8'), indent=1, ensure_ascii=False); print(check(plan, R))
     elif args.cmd == 'check':
         print(check(json.load(open(args.plan, encoding='utf-8')), R))
+    elif args.cmd == 'summary':
+        print(summary_table(json.load(open(args.plan, encoding='utf-8')), R))
     elif args.cmd == 'render':
         page = render(json.load(open(args.plan, encoding='utf-8')), R)
         open(args.out, 'w', encoding='utf-8').write(page); print('wrote', args.out)

@@ -45,7 +45,7 @@ The dish now shows up in `candidates` and `suggest` and gets a head start over t
 Any words they like: `python3 scripts/plan_week.py tag RECIPE_ID "kid favourite"` (`--remove` to take it off). It works on bundled recipes too; get ids from `candidates`. Use a tag with `candidates --tag "kid favourite"`, or add it to `likes` (more of it) or `avoid_foods` (none of it) in the profile. A tag never changes the allergy or diet rules.
 
 ## Pictures
-Any recipe, bundled or theirs, can have a small picture on its card: `python3 scripts/plan_week.py add-image RECIPE_ID photo.jpg` (`remove-image RECIPE_ID` to take it out). It must be WebP, JPEG or PNG and at most 100 KB; if theirs is bigger, crop it square and shrink it to about 240 by 240 pixels first. Use only pictures they give you. Pictures are saved in `~/family-mealprep/images/`. Without one, the card shows its color tile.
+Any recipe, bundled or theirs, can have a small picture on its card: `python3 scripts/plan_week.py add-image RECIPE_ID photo.jpg` (`remove-image RECIPE_ID` to take it out). It must be WebP, JPEG or PNG and at most 100 KB; if theirs is bigger, crop it square and shrink it to about 240 by 240 pixels first. Use only pictures they give you. Pictures are saved in `~/family-mealprep/images/`. Without one, the card shows a small drawing.
 
 ## See or remove
 `python3 scripts/plan_week.py my-recipes` and `python3 scripts/plan_week.py remove-recipe RECIPE_ID` (ask first).

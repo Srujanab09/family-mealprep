@@ -45,6 +45,7 @@ def test_same_week_as_the_skill():
     sample = json.loads((EXAMPLES / 'sample-plan.json').read_text(encoding='utf-8'))
     week = ok('plan_week', profile=RAO)
     assert ids(week) == [d['meals'] for d in sample['days']]
+    assert week['summary_table'].count('\n') == 8 and '| **Mon** |' in week['summary_table']
     assert any('3-year-old' in n and 'mashed or halved' in n for n in week['must_change']['Chole (chickpea curry)'])
     assert ok('plan_week', profile=RAO, seed=2) != week
 
