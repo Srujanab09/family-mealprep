@@ -14,7 +14,7 @@ A Claude skill that plans a balanced week of Indian family meals from 438 tagged
 
 ## Versions
 
-- **v3.1.0: your own recipes and tags.** Anyone who installs this can add recipes and tags; see below.
+- **v3.1.0: your own recipes, tags and pictures.** Anyone who installs this can add them; see below. Bundled recipes can have pictures too: see [skills/family-mealprep/images/README.md](skills/family-mealprep/images/README.md).
 - **v3.0.0: MCP server.** Other AI apps can use the planner too: see [mcp-server/README.md](mcp-server/README.md). Also fixes the allergy filters: earlier versions let some wheat dishes into gluten-free plans and some paneer, curd and milk dishes into dairy-free plans, so update if you use either.
 - **v2.0.0: Claude plugin.** The repo root is a plugin and a one-plugin marketplace (`.claude-plugin/`), with shortcuts `/family-mealprep:plan-week`, `/family-mealprep:grocery-list` and `/family-mealprep:add-recipe`.
 - **v1.0.0: skill only.** To get the skill-only version back: `git checkout v1.0.0`, or download it from the repo's Tags page on GitHub.
@@ -39,7 +39,8 @@ Say "add my mom's jackfruit curry" and give Claude the recipe. It works out the 
 
 - Your recipes are saved in `~/family-mealprep/my-recipes.json` on your computer. Updates don't touch it, and the plugin and the MCP server share it.
 - **On claude.ai** files don't last between chats, so Claude gives you the file to keep. Add it to your project, or send it along next time.
-- To share recipes, send someone the file.
+- **Pictures:** "use this photo for jackfruit curry" puts a small picture on the card. Pictures are kept in `~/family-mealprep/images/`. Dishes without one show a color tile.
+- To share recipes, send someone the file, and the `images` folder if you have pictures.
 - Allergens are found by looking for known words in the recipe, on top of what you list. It can't see inside packaged food, so check labels.
 
 ## Use it in other AI apps
@@ -67,6 +68,7 @@ skills/add-recipe/      /family-mealprep:add-recipe shortcut
 skills/family-mealprep/
   SKILL.md              what Claude reads first: when to use the skill and the steps
   data/recipes.json     438 recipes with ingredients, steps and tags
+  images/               pictures for the bundled recipes, named by recipe id
   scripts/plan_week.py  picks the week, checks balance, makes the page and grocery list
   references/           first questions, planning rules, adding recipes, grocery photo flow, safety
   examples/             a sample family, its plan and its week page

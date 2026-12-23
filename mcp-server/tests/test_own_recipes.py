@@ -160,3 +160,70 @@ def test_hosted_server_can_offer_extra_recipes(own):
     with http_server('--recipes', str(own)) as port:
         got = ok('find_recipes', f'http://127.0.0.1:{port}/mcp', profile={}, slot='lunch', query='jackfruit')
     assert 'my-lunch-jackfruit-curry' in [r['id'] for r in got['recipes']]
+
+
+# ---------- pictures ----------
+PNG = b'\x89PNG\r\n\x1a\n' + b'0' * 50
+JPEG = b'\xff\xd8\xff' + b'0' * 50
+
+
+def pictures_on_page(R):
+    plan = planner.suggest(R, {}, 1)
+    planner.swap(plan, R, 'Monday', 'breakfast', ['breakfast-vegetable-adai'])
+    return planner.render(plan, R).count('<img class="tile pic" src="data:image/')
+
+
+def test_bundled_pictures_are_usable():
+    for f in planner.IMAGES.iterdir():
+        if f.name != 'README.md':
+            assert f.stem in RECIPES, f'{f.name} does not match a recipe id'
+            assert f.suffix in ('.webp', '.jpg', '.jpeg', '.png') and planner.image_type(f.read_bytes()), f.name
+            assert f.stat().st_size <= planner.IMAGE_MAX, f'{f.name} is too big'
+
+
+def test_bundled_picture_is_found_by_name(tmp_path, monkeypatch):
+    before = pictures_on_page(planner.load())
+    (tmp_path / 'breakfast-vegetable-adai.png').write_bytes(PNG)
+    monkeypatch.setattr(planner, 'IMAGES', tmp_path)
+    assert before == 0 or list(planner.IMAGES.iterdir())
+    assert pictures_on_page(planner.load()) >= 1
+
+
+def test_own_picture_shows_replaces_and_goes(own, tmp_path):
+    rid, photo = 'breakfast-vegetable-adai', tmp_path / 'photo.png'
+    photo.write_bytes(PNG)
+    planner.set_own_image(own, rid, photo)
+    assert pictures_on_page(planner.load(own)) >= 1
+    photo.write_bytes(JPEG)   # the name says png; what's inside counts
+    assert planner.set_own_image(own, rid, photo).name == rid + '.jpeg'
+    assert len(list((own.parent / 'images').iterdir())) == 1
+    assert planner.drop_own_image(own, rid) and planner.load(own)[rid]['image'] == RECIPES[rid]['image']
+
+
+def test_removing_a_recipe_removes_its_picture(own, tmp_path):
+    photo = tmp_path / 'photo.png'
+    photo.write_bytes(PNG)
+    r, _ = planner.add_own(own, CURRY)
+    saved = planner.set_own_image(own, r['id'], photo)
+    planner.remove_own(own, r['id'])
+    assert not saved.exists()
+
+
+@pytest.mark.parametrize('data, says', [(b'<svg onload=x>', 'WebP'), (PNG + b'0' * 100_000, '100 KB'), (None, 'No picture')])
+def test_bad_pictures_are_refused(own, tmp_path, data, says):
+    photo = tmp_path / 'photo.png'
+    if data:
+        photo.write_bytes(data)
+    with pytest.raises(ValueError, match=says):
+        planner.set_own_image(own, 'lunch-chapati', photo)
+    with pytest.raises(ValueError, match='Unknown'):
+        planner.set_own_image(own, '../escape', photo)
+
+
+def test_mcp_sets_a_picture(own, tmp_path):
+    photo = tmp_path / 'photo.png'
+    photo.write_bytes(PNG)
+    target = StdioServerParameters(command=sys.executable, args=[str(SERVER), '--recipes', str(own)])
+    ok('set_recipe_image', target, recipe_id='lunch-chapati', picture_path=str(photo))
+    assert (own.parent / 'images' / 'lunch-chapati.png').read_bytes() == PNG
+    assert ok('set_recipe_image', target, recipe_id='lunch-chapati')['removed'] is True

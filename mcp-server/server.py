@@ -293,6 +293,13 @@ def add_own_recipe_tools(path: Path) -> None:
         find_recipes with tag, or in the profile's likes or avoid_foods. Tags never change allergy or diet rules."""
         return {'id': recipe_id, 'own_tags': change(planner.tag_own, recipe_id, tag, remove)}
 
+    @server.tool(title='Set a recipe picture', annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=True, open_world_hint=False))
+    def set_recipe_image(recipe_id: str, picture_path: Annotated[str | None, Field(description='Full path of a WebP, JPEG or PNG on this computer, up to 100 KB. Leave out to remove the picture they added')] = None) -> dict[str, Any]:
+        """Give any recipe a small picture, shown on the saved week page. Only use a picture the family gave you."""
+        if picture_path is None:
+            return {'id': recipe_id, 'removed': change(planner.drop_own_image, recipe_id)}
+        return {'id': recipe_id, 'saved_to': str(change(planner.set_own_image, recipe_id, picture_path))}
+
     @server.tool(title='Remove a recipe', annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True, open_world_hint=False))
     def remove_recipe(recipe_id: str) -> dict[str, str]:
         """Delete a recipe the family added (ids start with my-). Ask first. Bundled recipes can't be removed; use skip_dishes."""

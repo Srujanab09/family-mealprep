@@ -12,6 +12,7 @@ MCP is a common way for AI apps to use outside tools. This server gives any app 
 | `get_recipes` | Ingredients, steps, time and storage. |
 | `add_recipe`, `remove_recipe` | Save or delete the family's own recipes. Own computer only. |
 | `tag_recipe` | Put a tag of the family's own on any recipe. Own computer only. |
+| `set_recipe_image` | Give any recipe a small picture for the week page. Own computer only. |
 | `save_week_page` | Saves the week page to `family-mealprep/week.html` in your home folder. Only when the server runs on your own computer. |
 
 **The family's answers are not stored.** The AI app sends the family's answers, a seed number and any swaps each time, and the server works out the same week again. After a recipe or planner update, the same answers can give a different week. Adding a recipe can too.

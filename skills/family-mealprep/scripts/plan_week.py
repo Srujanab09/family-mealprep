@@ -10,12 +10,14 @@ Commands
   add-recipe    RECIPE.json [--replace]                 add one of the family's own recipes (see references/adding-recipes.md)
   tag           RECIPE_ID "kid favourite" [--remove]    put a tag of the family's own on any recipe
   remove-recipe RECIPE_ID                               take out a recipe the family added
+  add-image     RECIPE_ID PICTURE                       give any recipe a small picture (WebP, JPEG or PNG, up to 100 KB)
+  remove-image  RECIPE_ID                               take out a picture the family added
   my-recipes                                            list the family's own recipes and tags
 Own recipes and tags are kept in ~/family-mealprep/my-recipes.json, outside this folder, so updates never touch them.
 Every command takes --recipes FILE to use another file.
 A plan is plain JSON: edit a day's recipe ids (from `candidates`) and run `check` and `render` again.
 """
-import argparse, html, json, os, random, re, sys
+import argparse, base64, html, json, os, random, re, sys
 from collections import defaultdict, OrderedDict
 from pathlib import Path
 
@@ -32,7 +34,51 @@ OWN_FILE = Path.home() / 'family-mealprep' / 'my-recipes.json'
 def load(own=None):
     """The bundled recipes, plus the family's own recipes and tags when given their file."""
     R = {r['id']: r for r in json.load(open(DATA, encoding='utf-8'))['recipes']}
+    add_pictures(R, IMAGES)
     return with_own(R, own) if own else R
+
+# ---------- pictures ----------
+IMAGES = DATA.parent.parent / 'images'   # bundled pictures, named <recipe id>.webp, .jpg or .png
+IMAGE_MAX = 100_000
+
+def image_type(data):
+    """What the file really is, whatever its name says."""
+    if data[:8] == b'\x89PNG\r\n\x1a\n': return 'png'
+    if data[:3] == b'\xff\xd8\xff': return 'jpeg'
+    if data[:4] == b'RIFF' and data[8:12] == b'WEBP': return 'webp'
+    return None
+
+def add_pictures(R, folder):
+    for f in sorted(folder.glob('*')) if folder.is_dir() else []:
+        if f.stem in R and f.suffix.lower() in ('.webp', '.jpg', '.jpeg', '.png'):
+            R[f.stem] = {**R[f.stem], 'image': str(f)}
+
+def picture(r):
+    """The recipe's picture as a data link, so the week page works as one file. None if there isn't a usable one."""
+    try:
+        data = Path(r['image']).read_bytes() if r.get('image') else b''
+    except OSError:
+        return None
+    kind = image_type(data)
+    return f'data:image/{kind};base64,{base64.b64encode(data).decode()}' if kind and len(data) <= IMAGE_MAX else None
+
+def drop_own_image(path, rid):
+    found = [f for f in (Path(path).parent / 'images').glob('*') if f.stem == rid]
+    for f in found: f.unlink()
+    return bool(found)
+
+def set_own_image(path, rid, source):
+    """Copy a picture next to the family's recipes file and use it for a recipe, bundled or own."""
+    if rid not in load(path): raise ValueError(f'Unknown recipe id: {rid}')
+    source = Path(source).expanduser()
+    if not source.is_file(): raise ValueError(f'No picture at {source}')
+    if source.stat().st_size > IMAGE_MAX: raise ValueError('That picture is over 100 KB. Make it smaller first; about 240 by 240 pixels is plenty.')
+    data = source.read_bytes(); kind = image_type(data)
+    if not kind: raise ValueError('The picture must be a WebP, JPEG or PNG file')
+    folder = Path(path).parent / 'images'; folder.mkdir(parents=True, exist_ok=True)
+    drop_own_image(path, rid)
+    out = folder / f'{rid}.{kind}'; out.write_bytes(data)
+    return out
 
 def low(r):
     return ' '.join([r['name'], r.get('section', ''), r.get('ingredients', ''), r.get('good_for', '')] + r.get('own_tags', [])).lower()
@@ -170,6 +216,7 @@ def with_own(R, path):
         r = own_recipe(x)[0]; R[r['id']] = r
     for i, tags in own['tags'].items():
         if i in R: R[i] = {**R[i], 'own_tags': sorted(set(R[i].get('own_tags', [])) | {clean_tag(t) for t in tags})}
+    add_pictures(R, Path(path).parent / 'images')
     return R
 
 def add_own(path, x, replace=False):
@@ -184,6 +231,7 @@ def remove_own(path, rid):
     own = read_own(path); rest = [y for y in own['recipes'] if own_recipe(y)[0]['id'] != rid]
     if len(rest) == len(own['recipes']): raise ValueError(f'{rid} is not one of your own recipes. To hide a bundled dish, add it to skip_dishes.')
     own['recipes'] = rest; own['tags'].pop(rid, None); write_own(path, own)
+    drop_own_image(path, rid)
 
 def tag_own(path, rid, tag, remove=False):
     """Link a tag to any recipe, bundled or own, or unlink it. Returns the recipe's tags."""
@@ -599,6 +647,8 @@ SLOT_NAME = {'drink': 'Morning drink', 'breakfast': 'Breakfast', 'lunch': 'Lunch
 def e(s): return html.escape(str(s or ''))
 
 def tile(r):
+    pic = picture(r)
+    if pic: return f'<img class="tile pic" src="{pic}" alt="{e(r["name"])}">'
     cols = [PAL[c] for c in r['tags']['colors_list']] or ['#cfc6b8']
     if len(cols) == 1: cols = cols * 2
     initials = ''.join(w[0] for w in re.findall(r'[A-Za-z]+', r['name'])[:2]).upper()
@@ -636,7 +686,7 @@ CSS = '''body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;mar
 .slot{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#8a7f70;margin-bottom:4px}
 .card{display:flex;gap:8px;border:1px solid #eee7dc;border-radius:10px;padding:8px;margin-bottom:6px;background:#fffdf9}
 .tile{flex:0 0 46px;height:46px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.35)}
-.body{min-width:0;flex:1}.name{font-weight:600;font-size:14px}.line{font-size:12px;color:#555;margin:2px 0}
+/*pic*/.body{min-width:0;flex:1}.name{font-weight:600;font-size:14px}.line{font-size:12px;color:#555;margin:2px 0}
 .meta{font-size:11px;color:#777}.dots{margin:4px 0}.dot{display:inline-block;font-size:10px;min-width:18px;text-align:center;border-radius:999px;padding:1px 4px;margin-right:2px;background:#eee;color:#aaa}
 .dot.on{background:#2f7d5b;color:#fff}details{font-size:12px;margin-top:4px}summary{cursor:pointer;color:#2f6b8f}details p{margin:4px 0}
 .notes{margin:4px 0;padding-left:16px;color:#7a5a1f}.balance{margin-top:8px;font-size:13px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
@@ -678,7 +728,8 @@ def render(plan, R):
     if p.get('allergies'): rules.append('avoid ' + ', '.join(p['allergies']))
     if p.get('avoid_foods'): rules.append('no ' + ', '.join(p['avoid_foods']))
     if p.get('skip_dishes'): rules.append('skipping ' + ', '.join(p['skip_dishes']))
-    parts = [f'<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(p.get("family_name","Family"))} week plan</title><style>{CSS}</style></head><body><div class="wrap">',
+    css = CSS.replace('/*pic*/', '.pic{flex-basis:64px;width:64px;height:64px;object-fit:cover}\n' if any(picture(R[i]) for d in plan['days'] for m in d['meals'].values() for i in m if i in R) else '')
+    parts = [f'<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(p.get("family_name","Family"))} week plan</title><style>{css}</style></head><body><div class="wrap">',
              f'<h1>{e(p.get("family_name","Your family"))}: week plan</h1><div class="sub">Balanced for protein, fiber, iron, calcium and omega-3 each day. Tap "How to make it" on any card for the recipe.</div>',
              answers_box(p, who),
              f'<div class="prof"><b>Family:</b> {e(who)} · <b>Food rules:</b> {e("; ".join(rules))} · <b>Cooking days:</b> {e(", ".join(p.get("cooking_days", ["Sunday","Wednesday"])))}'
@@ -750,6 +801,8 @@ def main():
     a = sp.add_parser('add-recipe'); a.add_argument('recipe'); a.add_argument('--replace', action='store_true')
     a = sp.add_parser('tag'); a.add_argument('id'); a.add_argument('tag'); a.add_argument('--remove', action='store_true')
     a = sp.add_parser('remove-recipe'); a.add_argument('id')
+    a = sp.add_parser('add-image'); a.add_argument('id'); a.add_argument('picture')
+    a = sp.add_parser('remove-image'); a.add_argument('id')
     sp.add_parser('my-recipes')
     for a in sp.choices.values(): a.add_argument('--recipes', type=Path, default=OWN_FILE, help='the family\'s own recipes file')
     args = ap.parse_args()
@@ -769,6 +822,10 @@ def run(args):
         print(f"{args.id} tags: {', '.join(tag_own(own, args.id, args.tag, args.remove)) or 'none'}"); return
     if args.cmd == 'remove-recipe':
         remove_own(own, args.id); print('removed', args.id); return
+    if args.cmd == 'add-image':
+        print('saved', set_own_image(own, args.id, args.picture)); return
+    if args.cmd == 'remove-image':
+        print('removed' if drop_own_image(own, args.id) else 'no picture of yours to remove'); return
     R = load(own)
     if args.cmd == 'my-recipes':
         rows = [r for r in R.values() if r.get('own') or r.get('own_tags')]
