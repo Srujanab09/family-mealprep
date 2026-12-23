@@ -20,6 +20,7 @@ Own recipes live in `~/family-mealprep/my-recipes.json`, never in this skill's f
   "nutrients": ["fiber"],
   "colors": ["yellow", "red"],
   "added_sugar": "none",
+  "ages": "1+ with less chili",
   "dinner": "same",
   "time": "40 minutes",
   "keeps": "2 to 3 days in the fridge",
@@ -32,7 +33,8 @@ Own recipes live in `~/family-mealprep/my-recipes.json`, never in this skill's f
 - `contains`: every allergen from gluten, dairy, peanut, tree nuts, egg, fish, shellfish, soy, sesame. Think about what is inside packaged items. `[]` means you checked and there are none.
 - `diet`: veg, egg or non-veg. `kcal`: for one adult serving. `nutrients`: only what a serving is a good source of, from protein, fiber, iron, calcium, omega-3.
 - `added_sugar`: none, some or high; jaggery and honey count. `dinner`: same (lunch again), light, breakfast (breakfast for dinner) or no. `fried`: true if deep fried.
-- Optional: `colors` (red, orange, yellow, green, purple, white, brown), `time`, `keeps`, `ages`, `good_for` (one short line), `tags`.
+- `ages`: start with the youngest age it suits, then any advice: "all", "3+", or "2+. Under 4: grind the nuts fine". Families with a younger child won't get the dish. Think about whole nuts, hard or round pieces, honey and chili.
+- Optional: `colors` (red, orange, yellow, green, purple, white, brown), `time`, `keeps`, `good_for` (one short line), `tags`.
 
 3. Show them the recipe with your calories, allergens and diet, and get their yes.
 4. Run `python3 scripts/plan_week.py add-recipe recipe.json` (`--replace` to change one they added before). Tell them any notes it prints: it marks allergens it finds even when `contains` missed them.

@@ -53,14 +53,14 @@
      "drink-chia-lemon-water"
     ],
     "breakfast": [
-     "breakfast-ragi-rotti-masala-ragi-roti"
+     "breakfast-paneer-sandwich"
     ],
     "lunch": [
      "lunch-rajma-burrito-bowl",
      "lunch-kosambari-moong-dal-salad"
     ],
     "snack": [
-     "snack-paneer-tikka-oven-or-grill"
+     "snack-ragi-idli"
     ],
     "dinner": [
      "lunch-rajma-burrito-bowl",
@@ -76,21 +76,21 @@
    "dinner_note": "Same as lunch",
    "meals": {
     "drink": [
-     "drink-chia-lemon-water"
+     "drink-hemp-banana-and-ragi-smoothie"
     ],
     "breakfast": [
-     "breakfast-vegetable-adai"
+     "breakfast-spinach-besan-chilla"
     ],
     "lunch": [
      "lunch-chapati-sabzi-and-dal-box",
-     "lunch-keerai-poriyal-greens-stir-fry"
+     "lunch-beans-paruppu-usili"
     ],
     "snack": [
-     "snack-ragi-malt-ragi-java"
+     "snack-paneer-veggie-sandwich"
     ],
     "dinner": [
      "lunch-chapati-sabzi-and-dal-box",
-     "lunch-keerai-poriyal-greens-stir-fry"
+     "lunch-beans-paruppu-usili"
     ]
    },
    "add_ons": []
@@ -102,23 +102,23 @@
    "dinner_note": "Same as lunch",
    "meals": {
     "drink": [
-     "drink-hemp-banana-and-ragi-smoothie"
+     "drink-chia-lemon-water"
     ],
     "breakfast": [
-     "breakfast-kerala-vegetable-stew"
+     "breakfast-vegetable-adai"
     ],
     "lunch": [
-     "lunch-matar-paneer",
-     "lunch-missi-roti",
-     "lunch-beans-paruppu-usili"
+     "lunch-lobia-curry-black-eyed-peas",
+     "lunch-ragi-roti-ragi-and-wheat-chapati",
+     "lunch-keerai-poriyal-greens-stir-fry"
     ],
     "snack": [
-     "snack-roasted-masala-chickpeas"
+     "snack-hara-bhara-kabab"
     ],
     "dinner": [
-     "lunch-matar-paneer",
-     "lunch-missi-roti",
-     "lunch-beans-paruppu-usili"
+     "lunch-lobia-curry-black-eyed-peas",
+     "lunch-ragi-roti-ragi-and-wheat-chapati",
+     "lunch-keerai-poriyal-greens-stir-fry"
     ]
    },
    "add_ons": []
@@ -130,23 +130,23 @@
    "dinner_note": "Same as lunch",
    "meals": {
     "drink": [
-     "drink-chia-lemon-water"
+     "drink-hemp-banana-and-ragi-smoothie"
     ],
     "breakfast": [
      "breakfast-sprouts-usal-no-farsan"
     ],
     "lunch": [
-     "lunch-matar-paneer",
+     "lunch-lobia-curry-black-eyed-peas",
      "lunch-palak-chapati-spinach-roti",
-     "lunch-carrot-and-cucumber-sticks"
+     "lunch-paneer-bhurji"
     ],
     "snack": [
      "snack-veggie-sticks-with-curd-dip"
     ],
     "dinner": [
-     "lunch-matar-paneer",
+     "lunch-lobia-curry-black-eyed-peas",
      "lunch-palak-chapati-spinach-roti",
-     "lunch-carrot-and-cucumber-sticks"
+     "lunch-paneer-bhurji"
     ]
    },
    "add_ons": []
@@ -158,21 +158,21 @@
    "dinner_note": "Same as lunch",
    "meals": {
     "drink": [
-     "drink-hemp-banana-and-ragi-smoothie"
+     "drink-chia-lemon-water"
     ],
     "breakfast": [
-     "breakfast-upma-pesarattu"
+     "breakfast-palak-dosa-spinach-dosa"
     ],
     "lunch": [
      "lunch-dalia-khichdi-broken-wheat-khichdi",
-     "lunch-paneer-bhurji"
+     "lunch-mixed-vegetable-raita"
     ],
     "snack": [
-     "snack-roasted-masala-chickpeas"
+     "snack-hara-bhara-kabab"
     ],
     "dinner": [
      "lunch-dalia-khichdi-broken-wheat-khichdi",
-     "lunch-paneer-bhurji"
+     "lunch-mixed-vegetable-raita"
     ]
    },
    "add_ons": []
@@ -187,20 +187,20 @@
      "drink-green-juice-spinach-cucumber-and-apple"
     ],
     "breakfast": [
-     "breakfast-paneer-sandwich"
+     "breakfast-paneer-bhurji"
     ],
     "lunch": [
      "lunch-sabut-masoor-dal-whole-brown-lentils",
-     "lunch-carrot-chapati",
-     "lunch-cabbage-thoran"
+     "lunch-missi-roti",
+     "lunch-carrot-and-cucumber-sticks"
     ],
     "snack": [
      "snack-fresh-fruit-box"
     ],
     "dinner": [
      "lunch-sabut-masoor-dal-whole-brown-lentils",
-     "lunch-carrot-chapati",
-     "lunch-cabbage-thoran"
+     "lunch-missi-roti",
+     "lunch-carrot-and-cucumber-sticks"
     ]
    },
    "add_ons": [
@@ -214,26 +214,28 @@
    "dinner_note": "Same as lunch",
    "meals": {
     "drink": [
-     "drink-chia-lemon-water"
+     "drink-sattu-drink-salty"
     ],
     "breakfast": [
-     "breakfast-curd-rice-thayir-sadam"
+     "breakfast-ghugni-bengal-and-odisha"
     ],
     "lunch": [
-     "lunch-lobia-curry-black-eyed-peas",
-     "lunch-lachha-paratha-whole-wheat",
+     "lunch-chole-chickpea-curry",
+     "lunch-carrot-chapati",
      "lunch-bendakaya-fry-andhra-okra-fry"
     ],
     "snack": [
-     "snack-whole-wheat-methi-khakhra-gujarati"
+     "snack-paneer-tikka-oven-or-grill"
     ],
     "dinner": [
-     "lunch-lobia-curry-black-eyed-peas",
-     "lunch-lachha-paratha-whole-wheat",
+     "lunch-chole-chickpea-curry",
+     "lunch-carrot-chapati",
      "lunch-bendakaya-fry-andhra-okra-fry"
     ]
    },
-   "add_ons": []
+   "add_ons": [
+    "Seeds on the plate: 1 tbsp hemp hearts, or 1 tsp ground flax or soaked chia, on breakfast or in curd (covers omega-3)"
+   ]
   }
  ]
 }

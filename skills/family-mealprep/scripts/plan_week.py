@@ -177,6 +177,8 @@ def own_recipe(x):
     fried = x.get('fried', False)
     if not fried and re.search(r'deep[- ]?fr(?:y|ied)', text):
         fried = True; notes.append('marked as deep fried')
+    if x.get('ages') and not AGE_LINE.match(x['ages']):
+        notes.append('the planner could not read the ages; start it with "all" or an age such as 3+')
     nuts = contains & {'peanut', 'tree nuts'}
     vegan = diet == 'veg' and 'dairy' not in contains and 'honey' not in sweet
     slug = re.sub(r'[^a-z0-9]+', '-', x['name'].lower()).strip('-')
@@ -343,12 +345,53 @@ def fits(r, p):
     for f in p.get('avoid_foods', []):
         if f.lower() in text:
             return False, []
+    # a skipped dish is skipped wherever it shows up: as the dish itself, or inside another
+    # dish (Upma pesarattu is pesarattu wrapped around rava upma)
+    name_ing = (r['name'] + ' ' + (r.get('ingredients') or '')).lower()
     for s in p.get('skip_dishes', []):
-        if s.lower() in r['name'].lower():
+        if s.strip() and (s.strip().lower() in r['name'].lower() or re.search(r'\b' + re.escape(s.lower().strip()) + r'\b', name_ing)):
             return False, []
     if is_fried(r) and not p.get('fried_this_week'):
         return False, []
+    ok, age_note = fits_youngest(r, p)
+    if not ok:
+        return False, []
+    if age_note:
+        notes.append(age_note)
     return True, notes
+
+# ---------- ages: every shared dish must suit the youngest child ----------
+ADAPT = re.compile(r'(under \d+\s*:|younger|little ones|toddlers?:|mild (version|batch)|give plain|plain version|'
+                   r'leave [^.;]* (off|out)|without the|can have)', re.I)
+# how to serve it safely to a small child, even when the line doesn't say "under 4" ("with peanuts ground or left out")
+PREPARE = re.compile(r'peanut|cashew|\bnuts\b|\bwhole\b|\bbones?\b|mashed|halved|grated|ground|crushed|toddlers|little ones|small kids', re.I)
+AGE_LINE = re.compile(r'\s*(all\b|(from )?(about )?\d+\s*(years?|yrs?|months?)?\s*\+)', re.I)
+def min_age(r):
+    """Youngest age in years the recipe's `ages` line allows as made (0 when it gives none)."""
+    a = r.get('ages') or ''
+    m = re.search(r'(\d+)\s*(?:years?|yrs?)?\s*\+', a)
+    if m and not re.match(r'\s*(months?)', a[m.end(1):]):
+        return int(m.group(1))
+    return 0
+
+def fits_youngest(r, p):
+    """(ok, note). A dish whose minimum age is above the youngest child is left out, unless its ages line
+    says how to make it for younger kids. That advice, and any "under 4" advice, goes on the card as a note.
+    Babies under 1 eat separately from the family pot, so they don't decide what everyone else can have."""
+    ages = [k['age'] for k in p.get('kids', []) if isinstance(k.get('age'), (int, float)) and k['age'] >= 1]
+    if not ages:
+        return True, ''
+    young = min(ages)
+    a = r.get('ages') or ''
+    if r.get('own') and young < 4 and not AGE_LINE.match(a):   # nobody has said it suits a small child
+        return True, f'For your {young:g}-year-old: this recipe has no age advice' + (f' we can read ("{a}")' if a else '') + '. Check it for whole nuts, hard or round pieces and chili'
+    note = f'For your {young:g}-year-old: {a}'
+    if min_age(r) <= young:
+        needed = any(young < int(n) for n in re.findall(r'\bunder (\d+)', a, re.I)) or (young < 4 and PREPARE.search(a))
+        return True, note if needed else ''
+    if ADAPT.search(a) and not re.search(r'\bskip (it|them|for|this)\b|too (firm|hard)', a, re.I):
+        return True, note
+    return False, ''
 
 def like_bonus(r, p):
     text = low(r)

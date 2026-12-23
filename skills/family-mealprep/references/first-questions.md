@@ -45,7 +45,7 @@ Example message:
   "allow_sweets": false,              // true lets high-sugar sweets in
   "allergies": ["tree nuts"],         // tree nuts | peanut | gluten | sesame | soy | egg | dairy | shellfish | fish
   "avoid_foods": ["mushroom"],        // matched against dish names and ingredients
-  "skip_dishes": ["Rava upma"],       // matched against dish names
+  "skip_dishes": ["Rava upma"],       // matched against dish names and ingredients, so dishes that contain it are skipped too
   "likes": ["south indian", "paneer"],// small boost, matched against names, sections and ingredients
   "cooking_days": ["Sunday", "Wednesday"],
   "dinner_style": "same",             // same (lunch again, cook once a day) | light | breakfast | mix (default)

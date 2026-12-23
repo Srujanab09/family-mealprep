@@ -24,14 +24,14 @@ Run every command below from this skill's folder (in Claude Code that is ${CLAUD
 2. **Save the answers.** Write them to `family-profile.json` in the format from `references/first-questions.md`, save a one-line summary to Claude's memory if it's on, and offer them the file to keep. Show the two-line summary ("2 adults, kids 3 and 8, veg, no tree nuts, dinner is lunch again") so they can correct it. Use `family-profile.json` wherever the steps below say `profile.json`.
 3. **Plan the week.** Run:
    `python3 scripts/plan_week.py suggest family-profile.json --out plan.json`
-   It prints each day's nutrients and calories. If a day is missing a nutrient, fix it with a swap (step 5) before showing anything. Use `--seed N` with a different number for a fresh set of ideas.
+   It prints each day's nutrients and calories. If a day is missing a nutrient, fix it with a swap (step 5) before showing anything. If `check` prints a line starting with `!`, a dish doesn't fit the family (a skipped dish inside it, an allergen, or too old for the youngest child): swap it before showing anything. Use `--seed N` with a different number for a fresh set of ideas.
 4. **Show the page.** Run:
    `python3 scripts/plan_week.py render plan.json --out week.html`
    Show `week.html` to the family as a page they can open (an HTML artifact where you can make one). Each meal card shows the dish name, a color tile, one line on the dish, calories, up to 3 tags and dots for the five nutrients, with a "How to make it" dropdown for ingredients, steps, time and storage. Under each day is a balance row; under the week are the grocery checklist and the batch-cooking plan. In your message, give only a short summary: the cooking days, one or two highlights, and anything they should know (a swap note such as "Matar paneer: skip the cashews for the nut allergy").
 5. **Swap on request.** When they say "swap Tuesday lunch" or "no paneer this week":
    - list choices with `python3 scripts/plan_week.py candidates family-profile.json --slot lunch --need iron,calcium --limit 8` (slots: drink, breakfast, lunch, side, base, snack, dinner; `--query` searches names and ingredients),
    - offer 2 or 3 that keep the day balanced, in one line each,
-   - edit the recipe ids in `plan.json`, then run `check` and `render` again. A lunch is a list: a main or one-dish meal first, then a base (roti, rice or millet) and a side.
+   - edit the recipe ids in `plan.json`, then run `check` and `render` again. `candidates` already leaves out dishes the youngest child can't eat and dishes that contain a skipped dish. A lunch is a list: a main or one-dish meal first, then a base (roti, rice or millet) and a side.
    - If they rule a dish or food out for good, add it to `skip_dishes` or `avoid_foods` in `family-profile.json` and the memory line.
 6. **Grocery photo.** If they send a photo of groceries, follow `references/grocery-photo.md`.
 

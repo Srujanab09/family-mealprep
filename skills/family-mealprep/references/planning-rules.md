@@ -8,6 +8,8 @@ The script follows these; follow them too when you change a plan by hand.
 - Omega-3 is rare in the recipes (chia lemon water, the hemp smoothie, fish). When a day lacks it, the plan adds a seed add-on: 1 tbsp hemp hearts or 1 tsp ground flax or soaked chia on breakfast or in curd.
 - Lunch is a meal, not a dish: a main (dal, sambar, curry, gravy) with a base (roti, rice or millet) and a side (raita, salad or dry vegetable), or a one-dish meal (khichdi, variety rice, a bowl) with a side. Curd with lunch is welcome.
 - Aim for a rainbow: different colors across the day.
+- Every shared dish must suit the youngest child aged 1 or older. The script reads each recipe's `ages` line: a dish whose minimum age is above that child is left out, unless the line says how to make it for younger kids ("Under 4: crush it"). Advice for the child's age goes on the card as a note. Dishes marked "skip for under 4" or "too firm" are always left out for a younger child. Babies under 1 don't limit the plan; they eat separately (see `safety.md`).
+- A skipped dish is skipped everywhere, including inside another dish: skipping Rava upma also removes Upma pesarattu, which is wrapped around rava upma.
 - Keep tea and coffee an hour away from meals, since they lower iron uptake.
 
 ## Across the week

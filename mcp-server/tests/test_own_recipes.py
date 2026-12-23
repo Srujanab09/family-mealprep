@@ -227,3 +227,15 @@ def test_mcp_sets_a_picture(own, tmp_path):
     ok('set_recipe_image', target, recipe_id='lunch-chapati', picture_path=str(photo))
     assert (own.parent / 'images' / 'lunch-chapati.png').read_bytes() == PNG
     assert ok('set_recipe_image', target, recipe_id='lunch-chapati')['removed'] is True
+
+
+# ---------- ages ----------
+@pytest.mark.parametrize('ages, fits_two, says', [('5+', False, ''), ('3 years+', False, ''), ('1+', True, None), ('all', True, None),
+                                                  ('5+. Under 4: crush it', True, 'crush it'), ('', True, 'no age advice'), ('big kids only', True, 'big kids only')])
+def test_ages_apply_to_own_recipes(ages, fits_two, says):
+    r, notes = planner.own_recipe(with_(ages=ages))
+    ok_, told = planner.fits(r, {'kids': [{'age': 2}]})
+    assert ok_ is fits_two
+    assert told == [] if not says else says in ' '.join(told)
+    assert bool(notes) == (ages == 'big kids only')
+    assert planner.fits(r, {'kids': [{'age': 9}]}) == (True, [])

@@ -24,7 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'skills' / 'family-mealprep' / 'scripts'))
 import plan_week as planner  # noqa: E402
 
-VERSION = '3.1.0'
+VERSION = '3.1.1'
 RECIPES = planner.load()
 OWN_FILE: Path | None = None   # the family's own recipes; set in main()
 OWN_LOCK = threading.Lock()    # so two recipes added at once both get saved
@@ -140,6 +140,7 @@ def reminders(p: dict[str, Any]) -> list[str]:
     if any(a < 2 for a in ages):
         out.append('Under 2: no added sugar, and jaggery counts, so the plan leaves it out.')
     if any(a < 1 for a in ages):
+        out.append('Under 1: this week is planned for the rest of the family. Check the ages line of a recipe before giving the baby any of it.')
         out.append('Under 1: no honey and no juice. Ask the pediatrician before first tastes of peanut, tree nuts, sesame or egg.')
     return out
 
@@ -264,7 +265,7 @@ class NewRecipe(Strict):
     dinner: Annotated[Literal['same', 'light', 'breakfast', 'no'] | None, Field(description='How it can serve as dinner: same (lunch again), light, breakfast (breakfast for dinner) or no')] = None
     time: str = ''
     keeps: Annotated[str, Field(description='Storage, for example: 2 to 3 days in the fridge')] = ''
-    ages: str = ''
+    ages: Annotated[str, Field(description='Start with the youngest age it suits, then advice: "all", "3+", or "2+. Under 4: grind the nuts fine". The planner leaves it out for younger children')] = ''
     good_for: Annotated[str, Field(description='One short line about the dish')] = ''
     tags: Annotated[list[str], Field(max_length=20, description="The family's own tags, for example kid favourite")] = []
 
