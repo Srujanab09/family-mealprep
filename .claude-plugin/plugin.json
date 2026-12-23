@@ -2,7 +2,7 @@
   "name": "family-mealprep",
   "displayName": "Family meal prep",
   "description": "Plans a balanced week of Indian family meals from 438 tagged recipes, with a grocery list and a batch-cooking plan.",
-  "version": "3.1.1",
+  "version": "3.2.0",
   "author": { "name": "Srujana Bollina" },
   "repository": "https://github.com/Srujanab09/family-mealprep",
   "keywords": ["meal-planning", "indian-food", "family", "grocery-list"]

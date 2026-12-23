@@ -24,7 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'skills' / 'family-mealprep' / 'scripts'))
 import plan_week as planner  # noqa: E402
 
-VERSION = '3.1.1'
+VERSION = '3.2.0'
 RECIPES = planner.load()
 OWN_FILE: Path | None = None   # the family's own recipes; set in main()
 OWN_LOCK = threading.Lock()    # so two recipes added at once both get saved
@@ -151,7 +151,8 @@ def plan_week(profile: Profile, seed: Seed = 1, swaps: Swaps = []) -> dict[str, 
     """Plan a balanced week of Indian family meals: morning drink, breakfast, lunch, snack and dinner for 7 days, with
     each day's nutrients and calories and a batch-cooking plan. Ask the family first (in one message, once) who is
     eating and kids' ages, diet, allergies, dishes to skip, likes, cooking days and usual dinner. To change a meal, call
-    again with the same profile and seed and the swap added to swaps. Tell the family everything in must_change and reminders."""
+    again with the same profile and seed and the swap added to swaps. Show summary_table first, exactly as it is, then offer
+    to open up any day with its full dishes and recipes. Tell the family everything in must_change and reminders."""
     R = recipes()
     plan = build(R, profile, seed, swaps)
     p = plan['profile']
@@ -178,7 +179,7 @@ def plan_week(profile: Profile, seed: Seed = 1, swaps: Swaps = []) -> dict[str, 
         days.append({'day': d['day'], 'cooking_day': d['cook_day'], 'lunch_is_leftover': d['lunch_is_leftover'],
                      'dinner_note': d['dinner_note'], 'meals': meals, 'add_ons': d['add_ons'],
                      'covers': have, 'kcal_per_adult': kcal})
-    return {'days': days, 'must_change': must_change, 'gaps': gaps, 'reminders': reminders(p),
+    return {'summary_table': planner.summary_table(plan, R), 'days': days, 'must_change': must_change, 'gaps': gaps, 'reminders': reminders(p),
             'batch_cooking': planner.batch_plan(plan, R), 'seed': seed, 'swaps': [s.model_dump() for s in swaps]}
 
 
