@@ -92,3 +92,10 @@ def test_baby_does_not_limit_the_family():
 def test_skipped_dish_is_skipped_inside_other_dishes():
     assert 'Upma pesarattu' in {r['name'] for r in allowed()}
     assert 'Upma pesarattu' not in {r['name'] for r in allowed(skip_dishes=['Rava upma'])}
+
+
+def test_nut_advice_reaches_toddler_families_however_it_is_worded():
+    p = {**OPEN, 'kids': [{'age': 2}]}
+    lemon_rice = next(r for r in RECIPES.values() if r['name'].startswith('Lemon rice'))
+    assert any('peanuts ground or left out' in n for n in planner.fits(lemon_rice, p)[1])
+    assert planner.fits(lemon_rice, {**OPEN, 'kids': [{'age': 8}]})[1] == []

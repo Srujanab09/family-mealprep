@@ -4,6 +4,7 @@ __pycache__/
 family-profile.json
 plan.json
 week.html
+my-recipes.json
 *.zip
 .venv/
 .pytest_cache/

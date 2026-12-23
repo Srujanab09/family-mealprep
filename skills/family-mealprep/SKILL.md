@@ -13,6 +13,7 @@ Everything you need is in this folder:
 - `references/first-questions.md`: the questions to ask first and the family profile format. Read it before asking anything.
 - `references/planning-rules.md`: the balance and cooking rules. Read it before changing a plan by hand.
 - `references/grocery-photo.md`: how to plan from a photo of groceries.
+- `references/adding-recipes.md`: how to add the family's own recipes and tags. Read it when they want a dish of theirs in the plan.
 - `references/safety.md`: allergies, young kids, and what not to promise. Read it whenever a family mentions an allergy, a baby or toddler, or a health condition.
 
 Run every command below from this skill's folder (in Claude Code that is ${CLAUDE_SKILL_DIR}), for example `cd "${CLAUDE_SKILL_DIR}" && python3 scripts/plan_week.py ...`.
@@ -34,10 +35,12 @@ Run every command below from this skill's folder (in Claude Code that is ${CLAUD
    - If they rule a dish or food out for good, add it to `skip_dishes` or `avoid_foods` in `family-profile.json` and the memory line.
 6. **Grocery photo.** If they send a photo of groceries, follow `references/grocery-photo.md`.
 
+7. **Their own recipes and tags.** When they want to add a dish or label one ("this is a kid favourite"), follow `references/adding-recipes.md`. Every command above picks up their saved recipes by itself.
+
 ## How to talk
 
 - Keep messages short and warm. The page holds the detail; the chat holds the summary and the next choice.
 - Use the dish names as the recipes have them: English first, regional name in brackets.
 - Calories and nutrients are rough guides from the ingredients, not lab values. Say so once if they ask about numbers.
-- Never invent a recipe that isn't in `data/recipes.json` inside the plan. If they ask for something missing, say it isn't in the recipe set yet and offer the closest match.
+- Never put a recipe in the plan that isn't in `data/recipes.json` or the family's own recipes. If they ask for something missing, offer the closest match, or offer to add it as their own recipe.
 - Families should never have to repeat their answers: reuse the saved answers every week, and ask only about what changed.

@@ -129,7 +129,7 @@ def test_reminders_match_the_family():
 
 
 def test_stdio_saves_the_page(tmp_path):
-    target = StdioServerParameters(command=sys.executable, args=[str(SERVER), '--pages-dir', str(tmp_path / 'pages')])
+    target = StdioServerParameters(command=sys.executable, args=[str(SERVER), '--pages-dir', str(tmp_path / 'pages'), '--recipes', str(tmp_path / 'my.json')])
     saved = ok('save_week_page', target, profile=RAO)
     page = Path(saved['saved_to'])
     assert page.parent == tmp_path / 'pages'
