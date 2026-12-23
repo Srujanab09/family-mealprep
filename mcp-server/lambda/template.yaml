@@ -1,0 +1,41 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Family meal prep MCP server
+
+Parameters:
+  MaxAtOnce:
+    Type: Number
+    Default: 0
+    Description: Most requests handled at the same time, which caps the cost. 0 leaves it to the account limit.
+
+Conditions:
+  HasCap: !Not [!Equals [!Ref MaxAtOnce, 0]]
+
+Resources:
+  Server:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .build
+      Handler: lambda_handler.handler
+      Runtime: python3.13
+      Architectures: [arm64]
+      MemorySize: 512
+      Timeout: 15
+      ReservedConcurrentExecutions: !If [HasCap, !Ref MaxAtOnce, !Ref AWS::NoValue]
+      Environment:
+        Variables:
+          PYTHONPATH: /var/task/mcp-server
+          HOME: /tmp
+      LoggingConfig:
+        LogGroup: !Ref Logs
+      FunctionUrlConfig:
+        AuthType: NONE
+
+  Logs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 14
+
+Outputs:
+  Url:
+    Value: !GetAtt ServerUrl.FunctionUrl

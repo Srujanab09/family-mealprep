@@ -8,3 +8,5 @@ my-recipes.json
 *.zip
 .venv/
 .pytest_cache/
+mcp-server/lambda/.build/
+mcp-server/lambda/.build.yaml
