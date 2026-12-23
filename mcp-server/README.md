@@ -51,7 +51,11 @@ In Claude, use either the plugin or this server, not both, or it will see two pl
 
 ## Use it from ChatGPT and other web apps
 
-Web apps can't reach your computer, so the server must run somewhere with a public `https://` address:
+Web apps can't reach your computer, so the server must run somewhere with a public `https://` address.
+
+**Easiest: AWS Lambda.** One script puts it there, and it should cost next to nothing for a few families. Follow [lambda/README.md](lambda/README.md).
+
+**On a server of your own:**
 
 ```
 .venv/bin/python mcp-server/server.py --http --host 0.0.0.0 --port 8000 --public-host meals.example.com

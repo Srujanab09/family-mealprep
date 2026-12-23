@@ -46,7 +46,7 @@ Say "add my mom's jackfruit curry" and give Claude the recipe. It works out the 
 
 ## Use it in other AI apps
 
-The MCP server in `mcp-server/` works with apps on your computer (Gemini CLI, Claude Desktop) and, once you host it, web apps such as ChatGPT. Setup is in [mcp-server/README.md](mcp-server/README.md).
+The MCP server in `mcp-server/` works with apps on your computer (Gemini CLI, Claude Desktop) and, once you host it, web apps such as ChatGPT ([steps for AWS Lambda](mcp-server/lambda/README.md)). Setup is in [mcp-server/README.md](mcp-server/README.md).
 
 ## Add it to Claude as a skill only
 
@@ -75,6 +75,7 @@ skills/family-mealprep/
   examples/             a sample family, its plan and its week page
 mcp-server/
   server.py             the MCP server; uses the recipes and planner above
+  lambda/               script and steps to host it on AWS Lambda
   tests/                checks for the server and the food-rule filters
 ```
 

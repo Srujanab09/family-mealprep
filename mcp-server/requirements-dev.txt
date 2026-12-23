@@ -1,2 +1,3 @@
 -r requirements.txt
+-r lambda/requirements.txt
 pytest>=8
