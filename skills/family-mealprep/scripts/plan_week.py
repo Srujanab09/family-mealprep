@@ -7,9 +7,15 @@ Commands
   candidates PROFILE.json --slot lunch|breakfast|snack|drink|dinner|side|base
              [--need iron,calcium] [--query text] [--limit 15]   list recipes that fit, for swaps
   render     PLAN.json --out WEEK.html                    build the week page with grocery list and batch plan
+  add-recipe    RECIPE.json [--replace]                 add one of the family's own recipes (see references/adding-recipes.md)
+  tag           RECIPE_ID "kid favourite" [--remove]    put a tag of the family's own on any recipe
+  remove-recipe RECIPE_ID                               take out a recipe the family added
+  my-recipes                                            list the family's own recipes and tags
+Own recipes and tags are kept in ~/family-mealprep/my-recipes.json, outside this folder, so updates never touch them.
+Every command takes --recipes FILE to use another file.
 A plan is plain JSON: edit a day's recipe ids (from `candidates`) and run `check` and `render` again.
 """
-import argparse, html, json, random, re, sys
+import argparse, html, json, os, random, re, sys
 from collections import defaultdict, OrderedDict
 from pathlib import Path
 
@@ -18,13 +24,181 @@ NUTS = ['protein', 'fiber', 'iron', 'calcium', 'omega-3']
 DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 SLOTS = ['drink', 'breakfast', 'lunch', 'snack', 'dinner']
 THEMES = ['paneer', 'rajma', 'chana', 'chole', 'chickpea', 'moong', 'toor', 'masoor', 'urad', 'egg', 'chicken', 'fish', 'mutton', 'ragi', 'oats', 'potato', 'aloo', 'tofu', 'soya', 'besan', 'poha', 'rava', 'millet', 'curd']
+OWN_BOOST = 10   # enough for a family's own dish to show up in the week even when others have more nutrients
 SEED_ADD_ON = 'Seeds on the plate: 1 tbsp hemp hearts, or 1 tsp ground flax or soaked chia, on breakfast or in curd (covers omega-3)'
 
-def load():
-    return {r['id']: r for r in json.load(open(DATA, encoding='utf-8'))['recipes']}
+OWN_FILE = Path.home() / 'family-mealprep' / 'my-recipes.json'
+
+def load(own=None):
+    """The bundled recipes, plus the family's own recipes and tags when given their file."""
+    R = {r['id']: r for r in json.load(open(DATA, encoding='utf-8'))['recipes']}
+    return with_own(R, own) if own else R
 
 def low(r):
-    return ' '.join([r['name'], r.get('section', ''), r.get('ingredients', ''), r.get('good_for', '')]).lower()
+    return ' '.join([r['name'], r.get('section', ''), r.get('ingredients', ''), r.get('good_for', '')] + r.get('own_tags', [])).lower()
+
+# ---------- the family's own recipes and tags ----------
+# kind -> section, so own recipes land in the same groups the planner already uses
+KINDS = {
+    'drink': {'drink': 'Morning drinks with breakfast'},
+    'breakfast': {'breakfast': 'Family breakfasts'},
+    'snack': {'quick': 'Quick daily snacks', 'batch': 'Weekend batch snacks'},
+    'lunch': {'main': 'Dals and legume curries', 'base': 'Rotis and breads', 'side': 'Raitas, pachadis, salads and chutneys',
+              'dry vegetable': 'Dry sabzis', 'one dish': 'Family one-dish meals'}}
+DINNERS = {'same': 'same', 'light': 'light', 'breakfast': 'breakfast_for_dinner', 'no': None}
+CONTAINS = ['gluten', 'dairy', 'peanut', 'tree nuts', 'egg', 'fish', 'shellfish', 'soy', 'sesame']
+COLORS = ['red', 'orange', 'yellow', 'green', 'purple', 'white', 'brown']
+# Words that give an allergen away. Better to flag a dish that is fine than to miss one that isn't.
+FOUND_BY = {
+    'gluten': 'wheat, atta, maida, rava, rawa, sooji, suji, semolina, dalia, bulgur, barley, rye, oats?, oatmeal, couscous, seitan, breads?, breadcrumbs, pav, buns?, naan, chapatis?, chapathi, phulkas?, rotis?, parathas?, puris?, pooris?, kulcha, noodles?, maggi, pasta, macaroni, spaghetti, penne, vermicelli, semiya, seviyan, tortillas?, pita, pizza, toasts?, theplas?, farsan, sev, biscuits?, cookies?, rusks?, crackers?, cake, soy sauce, soya sauce, all[- ]purpose flour, plain flour, white flour, self[- ]raising flour, malt',
+    'dairy': 'milk, curd, yogh?urt, dahi, paneer, chee?se, butter, ghee, cream, buttermilk, chaas, lassi, raita, khoya, khoa, mawa, malai, rabri, whey, casein, custard, feta, mozzarella, parmesan, cheddar, ricotta',
+    'peanut': 'peanuts?, groundnuts?, moongphali, mungfali',
+    'tree nuts': 'nuts?, cashews?, cashewnuts?, kaju, almonds?, badam, walnuts?, akhrot, pistachios?, pista, hazelnuts?, pecans?, macadamias?, nutella, marzipan',
+    'egg': 'eggs?, anda, omelettes?, omelets?, mayonnaise, mayo, meringue',
+    'fish': 'fish, salmon, tuna, sardines?, anchov(?:y|ies), mackerel, cod, tilapia, pomfret, rohu, hilsa, surmai, basa, trout, worcestershire, curry paste',
+    'shellfish': 'prawns?, shrimps?, crabs?, lobsters?, clams?, mussels?, oysters?, squid, scallops?, curry paste',
+    'soy': 'soy, soya, soybeans?, tofu, edamame, miso, tempeh',
+    'sesame': 'sesame, til, tahini, gingelly, nuvvulu, ellu, podi'}
+MEAT = 'chicken, mutton, lamb, beef, pork, meat, keema, kheema, turkey, ham, bacon, sausages?, pepperoni, salami, duck, gelatine?'
+SWEET = 'sugar, jaggery, gud, gur, honey, syrup, molasses, condensed milk, chocolate, nutella'
+# taken out before looking for the words above: "coconut milk" is not dairy, "makki atta" is not wheat
+GRAIN_FREE = r'(?:rice|idli|millet|makki|makai|maize|corn|jowar|bajra|bajre|ragi|foxtail|besan|kuttu|singhara|quinoa|sorghum)(?: ki| ka| di)?'
+NOT_THESE = {
+    'gluten': GRAIN_FREE + r' (?:atta|rava|rawa|sooji|suji|semolina|noodles?|vermicelli|semiya|rotis?|tortillas?|bread)|gluten[- ]free (?:[a-z]+ )?[a-z]+',
+    'dairy': r'(?:coconut|almond|soya?|oat|cashew|rice|peanut|nut|plant|vegan|cocoa|dairy[- ]free|non[- ]dairy) (?:based )?(?:milk|curd|yogh?urt|butter|cream|cheese)',
+    'meat': r'(?:soya?|veg|vegetable|vegetarian|vegan|paneer|mushroom|tofu) (?:keema|kheema|meat|sausages?)|(?:mango|coconut|jackfruit) meat'}
+
+def finds(words, text, kind=None):
+    text = re.sub(r'\b[a-z]+[- ]free\b(?! [a-z]+)' if kind in ('gluten', 'dairy') else r'\b(?:sugar|egg|nut|meat|soy)[- ]free\b', ' ', text)
+    if kind in NOT_THESE: text = re.sub(r'\b(?:' + NOT_THESE[kind] + r')\b', ' ', text)
+    return re.findall(r'\b(?:' + '|'.join(w.strip() for w in words.split(',')) + r')\b', text)
+
+OWN_FIELDS = {'name', 'meal', 'kind', 'ingredients', 'steps', 'time', 'keeps', 'ages', 'good_for', 'serves', 'kcal', 'diet', 'contains',
+              'nutrients', 'colors', 'added_sugar', 'fried', 'dinner', 'tags'}
+
+def clean_tag(t):
+    t = ' '.join(str(t).lower().split())
+    if not t or len(t) > 40: raise ValueError('A tag needs 1 to 40 characters')
+    return t
+
+def own_recipe(x):
+    """Check one of the family's own recipes and turn it into the same shape as the bundled ones.
+    Returns (recipe, notes); notes say what was added because the ingredients or steps showed it."""
+    if not isinstance(x, dict): raise ValueError('A recipe must be a JSON object')
+    who = str(x.get('name') or 'This recipe')
+    def bad(msg): raise ValueError(f'{who}: {msg}')
+    extra = set(x) - OWN_FIELDS
+    if extra: bad('unknown fields: ' + ', '.join(sorted(extra)))
+    for f in ('name', 'ingredients', 'steps'):
+        if not isinstance(x.get(f), str) or not x[f].strip(): bad(f'needs {f}')
+    for f, most in (('name', 100), ('ingredients', 3000), ('steps', 6000), ('time', 300), ('keeps', 300), ('ages', 300), ('good_for', 300)):
+        if not isinstance(x.get(f, ''), str) or len(x.get(f, '')) > most: bad(f'{f} must be text of at most {most} characters')
+    def one_of(f, choices, default=None):
+        v = x.get(f, default)
+        if v not in list(choices): bad(f"{f} must be one of: {', '.join(choices)}")
+        return v
+    def some_of(f, choices):
+        v = x.get(f, [])
+        if not isinstance(v, list) or [i for i in v if i not in choices]: bad(f"{f} must be a list from: {', '.join(choices)}")
+        return v
+    meal = one_of('meal', KINDS)
+    kind = one_of('kind', KINDS[meal], next(iter(KINDS[meal])) if len(KINDS[meal]) == 1 else None)
+    diet = one_of('diet', ['veg', 'egg', 'non-veg'])
+    if 'contains' not in x: bad('needs contains: the allergens in it, or [] for none')
+    contains = set(some_of('contains', CONTAINS))
+    nutrients = some_of('nutrients', NUTS); colors = some_of('colors', COLORS)
+    kcal, serves = x.get('kcal'), x.get('serves')
+    if type(kcal) not in (int, float) or not 0 <= kcal <= 2000: bad('needs kcal for one adult serving, 0 to 2000')
+    if type(serves) not in (int, float) or not 0 < serves <= 50: bad('needs serves, 1 to 50')
+    if not isinstance(x.get('fried', False), bool): bad('fried must be true or false')
+    if not isinstance(x.get('tags', []), list): bad('tags must be a list')
+    sugar = one_of('added_sugar', ['none', 'some', 'high'], 'none')
+    dinner = one_of('dinner', DINNERS, 'same' if kind in ('main', 'one dish') else 'no')
+
+    notes = []; text = ' '.join([x['name'], x['ingredients'], x['steps']]).lower()
+    for a, words in FOUND_BY.items():
+        hit = finds(words, text, a)
+        if hit and a not in contains:
+            contains.add(a); notes.append(f'marked as containing {a}, because it mentions {hit[0]}')
+    meat = finds(MEAT, text, 'meat')
+    if (meat or contains & {'fish', 'shellfish'}) and diet != 'non-veg':
+        bad(f"diet says {diet}, but it has {(meat or sorted(contains & {'fish', 'shellfish'}))[0]}. Make it non-veg or fix the ingredients")
+    if 'egg' in contains and diet == 'veg':
+        diet = 'egg'; notes.append('diet set to egg, because it has egg')
+    sweet = finds(SWEET, text)
+    if sweet and sugar == 'none':
+        sugar = 'some'; notes.append(f'marked as having added sugar, because it mentions {sweet[0]}')
+    fried = x.get('fried', False)
+    if not fried and re.search(r'deep[- ]?fr(?:y|ied)', text):
+        fried = True; notes.append('marked as deep fried')
+    nuts = contains & {'peanut', 'tree nuts'}
+    vegan = diet == 'veg' and 'dairy' not in contains and 'honey' not in sweet
+    slug = re.sub(r'[^a-z0-9]+', '-', x['name'].lower()).strip('-')
+    if not slug: slug = 'recipe-' + format(sum(ord(c) * 31 ** n for n, c in enumerate(x['name'])) % 16 ** 8, '08x')   # names in other scripts
+    return {'id': f'my-{meal}-{slug}', 'name': x['name'].strip(), 'meal': meal, 'section': KINDS[meal][kind],
+            'good_for': x.get('good_for', ''), 'ages': x.get('ages', ''), 'ingredients': x['ingredients'], 'steps': x['steps'],
+            'time': x.get('time', ''), 'keeps': x.get('keeps', ''), 'serves': serves, 'dinner_ok': DINNERS[dinner], 'image': None,
+            'own': True, 'own_tags': sorted({clean_tag(t) for t in x.get('tags', [])}),
+            'tags': {'kcal': int(kcal), 'kcal_text': f'about {int(kcal)} kcal', 'diet': diet.capitalize(), 'vegan': 'yes' if vegan else 'no',
+                     'dairy': 'yes' if 'dairy' in contains else 'no', 'sugar': sugar, 'no_added_sugar': 'yes' if sugar == 'none' else 'no',
+                     'nut_free': 'no' if nuts else 'yes', 'allergens': ', '.join(a for a in CONTAINS if a in contains) or 'none',
+                     'cooking': 'deep fried' if fried else '', 'colors': ', '.join(colors), 'colors_list': list(colors),
+                     'nutrients': list(nutrients)}}, notes
+
+def read_own(path):
+    """The family's file as saved: {'version': 1, 'recipes': [...], 'tags': {recipe id: [tags]}}"""
+    path = Path(path)
+    if not path.exists(): return {'version': 1, 'recipes': [], 'tags': {}}
+    try:
+        own = json.loads(path.read_text(encoding='utf-8'))
+        good = isinstance(own['recipes'], list) and isinstance(own.get('tags', {}), dict) and all(isinstance(v, list) for v in own.get('tags', {}).values())
+    except (ValueError, KeyError, TypeError):
+        good = False
+    if not good: raise ValueError(f'{path} is not a recipes file I can read. Fix or move it; nothing was changed.')
+    own.setdefault('tags', {})
+    return own
+
+def write_own(path, own):
+    path = Path(path); path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + '.tmp')
+    tmp.write_text(json.dumps(own, indent=1, ensure_ascii=False), encoding='utf-8')
+    os.replace(tmp, path)   # so a crash halfway never loses the family's recipes
+
+def with_own(R, path):
+    own = read_own(path); R = dict(R)
+    for x in own['recipes']:
+        r = own_recipe(x)[0]; R[r['id']] = r
+    for i, tags in own['tags'].items():
+        if i in R: R[i] = {**R[i], 'own_tags': sorted(set(R[i].get('own_tags', [])) | {clean_tag(t) for t in tags})}
+    return R
+
+def add_own(path, x, replace=False):
+    r, notes = own_recipe(x); own = read_own(path)
+    rest = [y for y in own['recipes'] if own_recipe(y)[0]['id'] != r['id']]
+    if len(rest) < len(own['recipes']) and not replace:
+        raise ValueError(f"{r['name']} is already in your recipes. Replace it, or use another name.")
+    own['recipes'] = rest + [x]; write_own(path, own)
+    return r, notes
+
+def remove_own(path, rid):
+    own = read_own(path); rest = [y for y in own['recipes'] if own_recipe(y)[0]['id'] != rid]
+    if len(rest) == len(own['recipes']): raise ValueError(f'{rid} is not one of your own recipes. To hide a bundled dish, add it to skip_dishes.')
+    own['recipes'] = rest; own['tags'].pop(rid, None); write_own(path, own)
+
+def tag_own(path, rid, tag, remove=False):
+    """Link a tag to any recipe, bundled or own, or unlink it. Returns the recipe's tags."""
+    tag = clean_tag(tag)
+    if rid not in load(path): raise ValueError(f'Unknown recipe id: {rid}')
+    own = read_own(path)
+    links = {clean_tag(t) for t in own['tags'].get(rid, [])}
+    links = links - {tag} if remove else links | {tag}
+    if remove:   # it may have come with the recipe itself
+        for y in own['recipes']:
+            if own_recipe(y)[0]['id'] == rid: y['tags'] = [t for t in y.get('tags', []) if clean_tag(t) != tag]
+    if links: own['tags'][rid] = sorted(links)
+    else: own['tags'].pop(rid, None)
+    write_own(path, own)
+    return load(path)[rid].get('own_tags', [])
 
 # ---------- what kind of dish a lunch recipe is ----------
 def lunch_role(r):
@@ -154,6 +328,7 @@ class Picker:
         for w in self.themes(r):
             s -= 1.5 * self.theme_week[w] + 3 * self.theme_day[w]
         if r['id'] in self.p.get('pantry_ids', []): s += 1
+        if r.get('own') and not self.used[r['id']]: s += OWN_BOOST
         return s + self.rng.random()
     def best(self, cands, missing, colors):
         if not cands: return None
@@ -362,6 +537,8 @@ def grocery(plan, R):
             part = part.strip(' .')
             if not part: continue
             name, sec = canon(part)
+            if not name and r.get('own') and not re.search(r'\bwater\b', part.lower()):   # a food the lists don't know: still buy it
+                name, sec = QTY.sub('', part).strip(' .').lower()[:60], 'Other'
             if not name: continue
             e = items[name]; e['section'] = sec; e['uses'].add(r['name'])
             m = QTY.match(part)
@@ -371,7 +548,7 @@ def grocery(plan, R):
                 except ValueError:
                     pass
     have = [x.lower() for x in fam.get('pantry', [])]
-    out = OrderedDict((s, []) for s in list(SECTIONS) + ['Pantry staples'])
+    out = OrderedDict((s, []) for s in list(SECTIONS) + ['Other', 'Pantry staples'])
     for name, e in sorted(items.items()):
         q = ', '.join((f"about {fmt(v)} {u}" if u != 'pc' else f"about {fmt(v)}").strip() for u, v in e['qty'].items() if v >= (1 if u == 'pc' else 0.2))
         out[e['section']].append({'name': name, 'qty': q, 'uses': sorted(e['uses']),
@@ -543,7 +720,7 @@ def render(plan, R):
     return '\n'.join(parts)
 
 # ---------- candidates ----------
-def candidates(R, p, slot, need, query, limit):
+def candidates(R, p, slot, need, query, limit, tag=''):
     """Recipes that fit the family for one part of a meal, best nutrient match first."""
     pk = Picker(R, p, 0)
     preds = {'breakfast': lambda r: r['meal'] == 'breakfast', 'snack': lambda r: r['meal'] == 'snack', 'drink': lambda r: r['meal'] == 'drink',
@@ -552,6 +729,7 @@ def candidates(R, p, slot, need, query, limit):
              'dinner': lambda r: r.get('dinner_ok') in ('light', 'same', 'breakfast_for_dinner')}
     c = pk.pool(preds[slot])
     if query: c = [r for r in c if query.lower() in low(r)]
+    if tag: c = [r for r in c if clean_tag(tag) in r.get('own_tags', [])]
     need = set(need)
     c.sort(key=lambda r: (-len(need & set(r['tags']['nutrients'])), -len(r['tags']['nutrients']), r['name']))
     return c[:limit]
@@ -568,16 +746,44 @@ def main():
     a = sp.add_parser('render'); a.add_argument('plan'); a.add_argument('--out', required=True)
     a = sp.add_parser('candidates'); a.add_argument('profile'); a.add_argument('--slot', required=True); a.add_argument('--need', default='')
     a.add_argument('--query', default=''); a.add_argument('--limit', type=int, default=15)
-    args = ap.parse_args(); R = load()
-    if args.cmd == 'suggest':
+    a.add_argument('--tag', default='', help='only recipes with this tag of the family\'s own')
+    a = sp.add_parser('add-recipe'); a.add_argument('recipe'); a.add_argument('--replace', action='store_true')
+    a = sp.add_parser('tag'); a.add_argument('id'); a.add_argument('tag'); a.add_argument('--remove', action='store_true')
+    a = sp.add_parser('remove-recipe'); a.add_argument('id')
+    sp.add_parser('my-recipes')
+    for a in sp.choices.values(): a.add_argument('--recipes', type=Path, default=OWN_FILE, help='the family\'s own recipes file')
+    args = ap.parse_args()
+    try:
+        run(args)
+    except ValueError as err:
+        sys.exit(f'error: {err}')
+
+def run(args):
+    own = args.recipes
+    if args.cmd == 'add-recipe':
+        r, notes = add_own(own, json.load(open(args.recipe, encoding='utf-8')), args.replace)
+        print(f"added {r['name']} as {r['id']} in {own}")
+        for n in notes: print('  note: ' + n)
+        return
+    if args.cmd == 'tag':
+        print(f"{args.id} tags: {', '.join(tag_own(own, args.id, args.tag, args.remove)) or 'none'}"); return
+    if args.cmd == 'remove-recipe':
+        remove_own(own, args.id); print('removed', args.id); return
+    R = load(own)
+    if args.cmd == 'my-recipes':
+        rows = [r for r in R.values() if r.get('own') or r.get('own_tags')]
+        for r in rows: print(f"{r['id']}\t{r['name']}\t{'own recipe' if r.get('own') else 'bundled'}\ttags: {', '.join(r.get('own_tags', [])) or 'none'}")
+        if not rows: print('no own recipes or tags yet')
+    elif args.cmd == 'suggest':
         plan = suggest(R, json.load(open(args.profile, encoding='utf-8')), args.seed)
         json.dump(plan, open(args.out, 'w', encoding='utf-8'), indent=1, ensure_ascii=False); print(check(plan, R))
     elif args.cmd == 'check':
         print(check(json.load(open(args.plan, encoding='utf-8')), R))
     elif args.cmd == 'render':
-        open(args.out, 'w', encoding='utf-8').write(render(json.load(open(args.plan, encoding='utf-8')), R)); print('wrote', args.out)
+        page = render(json.load(open(args.plan, encoding='utf-8')), R)
+        open(args.out, 'w', encoding='utf-8').write(page); print('wrote', args.out)
     else:
-        print_candidates(candidates(R, json.load(open(args.profile, encoding='utf-8')), args.slot, [x for x in args.need.split(',') if x], args.query, args.limit))
+        print_candidates(candidates(R, json.load(open(args.profile, encoding='utf-8')), args.slot, [x for x in args.need.split(',') if x], args.query, args.limit, args.tag))
 
 if __name__ == '__main__':
     main()

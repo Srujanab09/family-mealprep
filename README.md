@@ -14,8 +14,9 @@ A Claude skill that plans a balanced week of Indian family meals from 438 tagged
 
 ## Versions
 
+- **v3.1.0: your own recipes and tags.** Anyone who installs this can add recipes and tags; see below.
 - **v3.0.0: MCP server.** Other AI apps can use the planner too: see [mcp-server/README.md](mcp-server/README.md). Also fixes the allergy filters: earlier versions let some wheat dishes into gluten-free plans and some paneer, curd and milk dishes into dairy-free plans, so update if you use either.
-- **v2.0.0: Claude plugin.** The repo root is a plugin and a one-plugin marketplace (`.claude-plugin/`), with two shortcuts: `/family-mealprep:plan-week` and `/family-mealprep:grocery-list`.
+- **v2.0.0: Claude plugin.** The repo root is a plugin and a one-plugin marketplace (`.claude-plugin/`), with shortcuts `/family-mealprep:plan-week`, `/family-mealprep:grocery-list` and `/family-mealprep:add-recipe`.
 - **v1.0.0: skill only.** To get the skill-only version back: `git checkout v1.0.0`, or download it from the repo's Tags page on GitHub.
 
 ## Add it as a plugin
@@ -31,6 +32,15 @@ claude plugin install family-mealprep@srujana-plugins
 To try it from a local clone without installing: `claude --plugin-dir .` from the repo root, then type `/family-mealprep:plan-week`.
 
 To release an update, raise `version` in `.claude-plugin/plugin.json`; installs keep the old copy until it changes.
+
+## Add your own recipes
+
+Say "add my mom's jackfruit curry" and give Claude the recipe. It works out the calories, allergens and nutrients, shows you, and saves it once you agree. The dish then follows the same diet and allergy rules as the bundled ones. You can also make up tags and put them on any recipe ("tag rajma as kid favourite"), then ask for them ("plan more kid favourites").
+
+- Your recipes are saved in `~/family-mealprep/my-recipes.json` on your computer. Updates don't touch it, and the plugin and the MCP server share it.
+- **On claude.ai** files don't last between chats, so Claude gives you the file to keep. Add it to your project, or send it along next time.
+- To share recipes, send someone the file.
+- Allergens are found by looking for known words in the recipe, on top of what you list. It can't see inside packaged food, so check labels.
 
 ## Use it in other AI apps
 
@@ -53,11 +63,12 @@ Claude needs a zip of the skill folder itself, with SKILL.md one level down. Git
   marketplace.json      catalog that lists this one plugin
 skills/plan-week/       /family-mealprep:plan-week shortcut
 skills/grocery-list/    /family-mealprep:grocery-list shortcut
+skills/add-recipe/      /family-mealprep:add-recipe shortcut
 skills/family-mealprep/
   SKILL.md              what Claude reads first: when to use the skill and the steps
   data/recipes.json     438 recipes with ingredients, steps and tags
   scripts/plan_week.py  picks the week, checks balance, makes the page and grocery list
-  references/           first questions, planning rules, grocery photo flow, safety
+  references/           first questions, planning rules, adding recipes, grocery photo flow, safety
   examples/             a sample family, its plan and its week page
 mcp-server/
   server.py             the MCP server; uses the recipes and planner above
