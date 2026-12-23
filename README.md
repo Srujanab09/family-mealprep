@@ -14,7 +14,8 @@ A Claude skill that plans a balanced week of Indian family meals from 438 tagged
 
 ## Versions
 
-- **v2.0.0 (this branch): Claude plugin.** The repo root is a plugin and a one-plugin marketplace (`.claude-plugin/`), with two shortcuts: `/family-mealprep:plan-week` and `/family-mealprep:grocery-list`.
+- **v3.0.0: MCP server.** Other AI apps can use the planner too: see [mcp-server/README.md](mcp-server/README.md). Also fixes the allergy filters: earlier versions let some wheat dishes into gluten-free plans and some paneer, curd and milk dishes into dairy-free plans, so update if you use either.
+- **v2.0.0: Claude plugin.** The repo root is a plugin and a one-plugin marketplace (`.claude-plugin/`), with two shortcuts: `/family-mealprep:plan-week` and `/family-mealprep:grocery-list`.
 - **v1.0.0: skill only.** To get the skill-only version back: `git checkout v1.0.0`, or download it from the repo's Tags page on GitHub.
 
 ## Add it as a plugin
@@ -30,6 +31,10 @@ claude plugin install family-mealprep@srujana-plugins
 To try it from a local clone without installing: `claude --plugin-dir .` from the repo root, then type `/family-mealprep:plan-week`.
 
 To release an update, raise `version` in `.claude-plugin/plugin.json`; installs keep the old copy until it changes.
+
+## Use it in other AI apps
+
+The MCP server in `mcp-server/` works with apps on your computer (Gemini CLI, Claude Desktop) and, once you host it, web apps such as ChatGPT. Setup is in [mcp-server/README.md](mcp-server/README.md).
 
 ## Add it to Claude as a skill only
 
@@ -54,6 +59,9 @@ skills/family-mealprep/
   scripts/plan_week.py  picks the week, checks balance, makes the page and grocery list
   references/           first questions, planning rules, grocery photo flow, safety
   examples/             a sample family, its plan and its week page
+mcp-server/
+  server.py             the MCP server; uses the recipes and planner above
+  tests/                checks for the server and the food-rule filters
 ```
 
 ## Try the planner locally
@@ -66,13 +74,13 @@ python3 scripts/plan_week.py render plan.json --out week.html
 python3 scripts/plan_week.py candidates examples/sample-profile.json --slot lunch --need iron,calcium
 ```
 
-Needs Python 3 only, no extra packages.
+Needs Python 3 only, no extra packages. (The MCP server needs one package; see its README.)
 
 ## Roadmap
 
 1. Claude skill (v1.0.0).
 2. Claude plugin that wraps the skill (v2.0.0).
-3. MCP server so other AI tools (Gemini, ChatGPT and more) can plan weeks too.
+3. MCP server so other AI tools (Gemini, ChatGPT and more) can plan weeks too (v3.0.0).
 4. Mobile app (Android and iOS), only if needed.
 
 ## Notes

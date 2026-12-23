@@ -5,3 +5,5 @@ family-profile.json
 plan.json
 week.html
 *.zip
+.venv/
+.pytest_cache/

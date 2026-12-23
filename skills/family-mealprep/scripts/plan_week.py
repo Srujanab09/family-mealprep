@@ -46,10 +46,39 @@ def is_fried(r):
     return 'deep fried' in r['tags'].get('cooking', '') or 'fried' in r['section'].lower()
 
 # ---------- filters from the family profile ----------
+ALLERGY_NAMES = {   # other ways families say an allergy the recipes are tagged for
+    'nuts': 'nuts', 'nut': 'nuts', 'tree nuts': 'nuts', 'tree nut': 'nuts', 'peanut': 'nuts', 'peanuts': 'nuts', 'groundnut': 'nuts',
+    'groundnuts': 'nuts', 'cashew': 'nuts', 'cashews': 'nuts', 'almond': 'nuts', 'almonds': 'nuts', 'walnut': 'nuts', 'walnuts': 'nuts',
+    'pistachio': 'nuts', 'pistachios': 'nuts', 'gluten': 'gluten', 'wheat': 'gluten', 'celiac': 'gluten', 'coeliac': 'gluten',
+    'dairy': 'dairy', 'milk': 'dairy', 'lactose': 'dairy', 'egg': 'egg', 'eggs': 'egg', 'soy': 'soy', 'soya': 'soy',
+    'sesame': 'sesame', 'til': 'sesame', 'fish': 'fish', 'shellfish': 'shellfish', 'prawn': 'shellfish', 'prawns': 'shellfish', 'shrimp': 'shellfish'}
+
+def allergy_set(p):
+    """The family's allergies as the recipe tags name them. One the tags don't cover stays as typed."""
+    names = [a.strip().lower() for a in p.get('allergies', []) if a.strip()]
+    names = [re.sub(r'\s+(allergy|intolerance|intolerant|free)$', '', n) for n in names]
+    return {ALLERGY_NAMES.get(n, n) for n in names}
+
+def dairy_note(r, allergies):
+    """What to change so a recipe with removable dairy has none."""
+    dy = r['tags']['dairy'].lower()
+    if dy == 'optional':
+        return 'leave out the optional dairy (milk, curd, butter, cheese or paneer) or use the non-dairy choice'
+    swap = r.get('dairy_free_swap') or 'use oil instead of ghee or butter'
+    if ('sesame' in allergies and 'sesame' in swap) or ('nuts' in allergies and ('groundnut' in swap or 'peanut' in swap)):
+        swap = 'use sunflower oil instead of ghee or butter.'
+    leave_out = [w for w in ('curd', 'milk', 'saffron milk') if re.search(r'\bno ' + w + r'\b', dy)]
+    if leave_out and 'leave out' not in swap:
+        swap = swap.rstrip('.') + ', and leave out the ' + ' and the '.join(leave_out) + '.'
+    return swap
+
 def fits(r, p):
     """Return (ok, notes). notes list the swaps the family must use for this recipe."""
     t = r['tags']; notes = []
-    diet = (p.get('diet') or 'veg').lower()
+    diet = (p.get('diet') or 'veg').strip().lower()
+    if diet.startswith('non'): diet = 'non-veg'
+    elif diet not in ('egg', 'eggetarian', 'vegan'): diet = 'veg'   # an unknown diet gets the safest answer, never meat
+    allergies = allergy_set(p); text = low(r)
     d = (t.get('diet') or '').lower()
     if diet == 'veg' and not d.startswith('veg'):
         return False, []
@@ -61,12 +90,12 @@ def fits(r, p):
             return False, []
         if v != 'yes':
             notes.append('Vegan: ' + v)
-    if p.get('no_dairy') or 'dairy' in [a.lower() for a in p.get('allergies', [])]:
+    if p.get('no_dairy') or 'dairy' in allergies:
         dy = (t.get('dairy') or '').lower()
-        if dy.startswith('yes') and not ('dairy-free' in dy or 'removes' in dy):
+        if dy.startswith('yes') and 'dairy-free' not in dy:   # "the oil swap removes only the ghee" still has dairy
             return False, []
         if dy != 'no':
-            notes.append('Dairy-free: ' + (r.get('dairy_free_swap') or 'use the oil swap'))
+            notes.append('Dairy-free: ' + dairy_note(r, allergies))
     sugar_rule_kids = p.get('kids_no_added_sugar') and p.get('kids')
     nas = (t.get('no_added_sugar') or '').lower()
     if p.get('no_added_sugar') or sugar_rule_kids:
@@ -76,21 +105,19 @@ def fits(r, p):
             notes.append('No added sugar: ' + nas)
     if (t.get('sugar') or '').startswith('high') and not p.get('allow_sweets'):
         return False, []
-    for a in [a.lower() for a in p.get('allergies', [])]:
-        al = (t.get('allergens') or '').lower()
-        if a in ('nuts', 'tree nuts', 'tree nut', 'peanut', 'peanuts', 'nut'):
+    al = (t.get('allergens') or '').lower()
+    for a in sorted(allergies):
+        if a == 'nuts':
             nf = (t.get('nut_free') or '').lower()
             if not nf.startswith('yes'):
                 return False, []
             if nf != 'yes':
                 notes.append('Nut-free: ' + nf)
-        elif a in ('gluten', 'wheat'):
-            if 'gluten' in al and 'none with' not in al.split('gluten', 1)[1][:25]:
-                return False, []
-        elif a in ('sesame', 'soy', 'egg', 'shellfish', 'fish'):
+        elif a in ('gluten', 'sesame', 'soy', 'egg', 'shellfish', 'fish'):
             if a in al or (a == 'egg' and d.startswith('egg')):
                 return False, []
-    text = low(r)
+        elif a != 'dairy' and a in text:   # not a tagged allergen (mustard, say): go by the listed ingredients
+            return False, []
     for f in p.get('avoid_foods', []):
         if f.lower() in text:
             return False, []
@@ -210,6 +237,27 @@ def suggest(recipes, p, seed):
                      'meals': {s: items.get(s, []) for s in SLOTS}, 'add_ons': add_ons})
     prof = {k: v for k, v in p.items() if k != 'pantry_ids'}
     return {'version': 1, 'profile': prof, 'days': days}
+
+# ---------- swapping ----------
+def swap(plan, R, day, slot, ids):
+    """Replace one meal in the plan, keeping leftovers, same-as-lunch dinners and the seed add-on right.
+    Raises ValueError if a recipe is unknown or doesn't fit the family."""
+    for i in ids:
+        if i not in R: raise ValueError(f'Unknown recipe id: {i}')
+        if not fits(R[i], plan['profile'])[0]: raise ValueError(f"{R[i]['name']} does not fit this family's diet, allergies or foods to avoid")
+    n = next((n for n, x in enumerate(plan['days']) if x['day'].lower() == day.lower()), None)
+    if n is None: raise ValueError(f'Unknown day: {day}')
+    d = plan['days'][n]
+    d['meals'][slot] = list(ids)
+    if slot == 'lunch':
+        d['lunch_is_leftover'] = False
+        if d.get('dinner_note') == 'Same as lunch': d['meals']['dinner'] = list(ids)
+        if d['cook_day'] and n + 1 < len(plan['days']):   # its leftovers are gone, so the next lunch is cooked fresh
+            plan['days'][n + 1]['lunch_is_leftover'] = False
+    elif slot == 'dinner':
+        d['dinner_note'] = 'Breakfast for dinner' if ids and R[ids[0]].get('dinner_ok') == 'breakfast_for_dinner' else 'Light dinner'
+    d['add_ons'] = [a for a in d.get('add_ons', []) if a != SEED_ADD_ON]
+    if 'omega-3' in day_summary(plan, R, d)[1]: d['add_ons'].append(SEED_ADD_ON)
 
 # ---------- checking ----------
 def day_summary(plan, R, day):
@@ -496,6 +544,7 @@ def render(plan, R):
 
 # ---------- candidates ----------
 def candidates(R, p, slot, need, query, limit):
+    """Recipes that fit the family for one part of a meal, best nutrient match first."""
     pk = Picker(R, p, 0)
     preds = {'breakfast': lambda r: r['meal'] == 'breakfast', 'snack': lambda r: r['meal'] == 'snack', 'drink': lambda r: r['meal'] == 'drink',
              'lunch': lambda r: lunch_role(r) in ('main', 'one_dish'), 'side': lambda r: lunch_role(r) in ('side', 'veg'),
@@ -505,7 +554,10 @@ def candidates(R, p, slot, need, query, limit):
     if query: c = [r for r in c if query.lower() in low(r)]
     need = set(need)
     c.sort(key=lambda r: (-len(need & set(r['tags']['nutrients'])), -len(r['tags']['nutrients']), r['name']))
-    for r in c[:limit]:
+    return c[:limit]
+
+def print_candidates(rows):
+    for r in rows:
         print(f"{r['id']}\t{r['name']}\t{', '.join(r['tags']['nutrients']) or 'none of the five'}\tabout {r['tags'].get('kcal')} kcal\t{r['section']}")
 
 def main():
@@ -525,7 +577,7 @@ def main():
     elif args.cmd == 'render':
         open(args.out, 'w', encoding='utf-8').write(render(json.load(open(args.plan, encoding='utf-8')), R)); print('wrote', args.out)
     else:
-        candidates(R, json.load(open(args.profile, encoding='utf-8')), args.slot, [x for x in args.need.split(',') if x], args.query, args.limit)
+        print_candidates(candidates(R, json.load(open(args.profile, encoding='utf-8')), args.slot, [x for x in args.need.split(',') if x], args.query, args.limit))
 
 if __name__ == '__main__':
     main()

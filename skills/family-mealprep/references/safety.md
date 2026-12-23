@@ -3,6 +3,8 @@
 ## Allergies
 - Treat allergies as strict. The script removes recipes whose tags show the allergen. Some recipes are allowed only with a change ("Nut-free: yes if you skip the cashews"); always pass that note on.
 - Tags come from listed ingredients only. Remind families with a serious allergy to check labels on anything packaged (bread, sev, pastes, spice mixes) and to watch for cross-contact.
+- **Gluten:** most hing (asafoetida) sold in shops is mixed with wheat flour, and the tags don't show it. Tell gluten-free families to use a gluten-free hing or leave it out.
+- **Allergies the recipes aren't tagged for** (mustard, for example): the script leaves out dishes that name the food, but say that the family should check each recipe.
 
 ## Young kids
 - **Choking, under 4:** whole nuts and seeds, popcorn-like snacks, whole grapes, raw carrot sticks and raw apple chunks are choking hazards. Grind nuts, crush makhana, cut food to half an inch or smaller and steam hard vegetables.
