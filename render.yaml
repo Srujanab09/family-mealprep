@@ -1,0 +1,12 @@
+# Render Blueprint for the web app in web/. Needs Python only, no packages, so the build step just prints the version.
+# Steps are in web/README.md.
+services:
+  - type: web
+    name: family-mealprep
+    runtime: python
+    plan: free
+    buildCommand: python --version
+    startCommand: python web/app.py --host 0.0.0.0
+    healthCheckPath: /healthz
+    branch: main
+    autoDeployTrigger: commit

@@ -849,7 +849,10 @@ def join_and(xs):
     xs = [str(x) for x in xs]
     return ' and '.join([', '.join(xs[:-1]), xs[-1]] if len(xs) > 1 else xs)
 
-def answers_box(p, who):
+END_NOTE = 'Want a change? Ask to swap any meal, for example "swap Tuesday lunch".'
+ANSWERS_END = 'Saved, so you won\'t be asked again. To change one, just say so, for example "we\'re vegan now".'
+
+def answers_box(p, who, end=None):
     """The family's answers to the first questions, folded away at the end of the page."""
     lim = [x for x, k in (('no dairy', 'no_dairy'), ('no added sugar for kids', 'kids_no_added_sugar'), ('no added sugar', 'no_added_sugar')) if p.get(k)]
     avoid = list(p.get('allergies', [])) + list(p.get('avoid_foods', [])); tgt = p.get('daily_kcal_target')
@@ -858,16 +861,19 @@ def answers_box(p, who):
             ('Cooking days', join_and(p.get('cooking_days', ['Sunday', 'Wednesday']))), ('Usual dinner', DINNER_TEXT.get(p.get('dinner_style', 'mix'), DINNER_TEXT['mix']))]
     if tgt: rows.append(('Calorie target', f'About {tgt:,} kcal per adult a day'))
     return ('<details class="answers"><summary>Your family\'s answers</summary><dl>' + ''.join(f'<dt>{e(q)}</dt><dd>{e(a)}</dd>' for q, a in rows)
-            + '</dl><p class="end">Saved, so you won\'t be asked again. To change one, just say so, for example "we\'re vegan now".</p></details>')
+            + f'</dl><p class="end">{e(end) if end else ANSWERS_END}</p></details>')
 
-def render(plan, R):
+def render(plan, R, page=None):
+    """The week page. page lets a host such as the web app change its edges: top (HTML put before the week),
+    answers_end and end (plain text for the two closing notes that speak of chatting with Claude)."""
+    page = page or {}
     p = plan['profile']; tgt = p.get('daily_kcal_target'); kids = p.get('kids', []); n = p.get('adults', 2)
     who = f"{n} adult{'s' if n != 1 else ''}" + (f" and {len(kids)} kid{'s' if len(kids) != 1 else ''} (age{'s' if len(kids) != 1 else ''} {join_and(k.get('age') for k in kids)})" if kids else '')
     family = p.get('family_name') or 'Your family'
     parts = [f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(family)} week plan</title><style>{CSS}</style></head><body>',
              '<svg width="0" height="0" style="position:absolute" aria-hidden="true">' + ''.join(f'<symbol id="i-{k}" viewBox="0 0 24 24">{v}</symbol>' for k, v in ICONS.items()) + '</svg>',
              f'<header><div class="wrap"><h1>{e(family)}: this week\'s meals</h1><p>{e(who)}. {e(p.get("diet", "veg").capitalize())}. Cook on {e(join_and(p.get("cooking_days", ["Sunday", "Wednesday"])))}.</p>',
-             '<nav><a href="#week">Week</a><a href="#days">Recipes</a><a href="#groceries">Groceries</a><a href="#cooking">Cooking</a></nav></div></header><main class="wrap">',
+             '<nav><a href="#week">Week</a><a href="#days">Recipes</a><a href="#groceries">Groceries</a><a href="#cooking">Cooking</a></nav></div></header><main class="wrap">' + page.get('top', ''),
              '<section id="week"><h2>The week at a glance</h2><table class="week"><thead><tr><td></td>' + ''.join(f'<th scope="col" class="{s}">{icon(s)}{SLOT_SHORT[s]}</th>' for s in SLOTS) + '</tr></thead><tbody>']
     for d, row in glance(plan, R):
         parts.append(f'<tr><th scope="row"><a href="#{e(d["day"].lower())}">{e(d["day"])}{icon("pot") if d["cook_day"] else ""}</a></th>'
@@ -901,9 +907,32 @@ def render(plan, R):
     parts.append('</div></section><section id="cooking"><h2>Cooking plan</h2><p class="lead">What to get done on each cooking day.</p><div class="cook">')
     for b in batch_plan(plan, R):
         parts.append(f'<div><h3>{icon("pot")}{e(b["day"])}</h3><p class="lead" style="margin:0">Covers {e(b["covers"])}</p><ul>' + ''.join(f'<li><b>{e(k)}</b><span>{e(", ".join(v))}</span></li>' for k, v in b['prep'].items()) + '</ul></div>')
-    parts.append(f'</div></section><section>{answers_box(p, who)}<p class="end">Want a change? Ask to swap any meal, for example "swap Tuesday lunch". Calories are for one adult serving: children under 5 need about a third to half, ages 5 to 12 about half to three quarters. '
+    parts.append(f'</div></section><section>{answers_box(p, who, page.get("answers_end"))}<p class="end">{e(page["end"]) if page.get("end") else END_NOTE} Calories are for one adult serving: children under 5 need about a third to half, ages 5 to 12 about half to three quarters. '
                  f'Calories and nutrients are rough guides from the ingredients, not lab values.</p></section></main><script>{SCRIPT}</script></body></html>')
     return '\n'.join(parts)
+
+# ---------- safety reminders ----------
+def reminders(p):
+    """The parts of references/safety.md this family needs to hear."""
+    out = []
+    allergies = allergy_set(p)
+    ages = [k['age'] for k in p.get('kids', [])]
+    if allergies:
+        out.append('Allergies: recipes are filtered on their listed ingredients. Check labels on anything packaged and watch for cross-contact.')
+    if 'gluten' in allergies:
+        out.append('Gluten: most hing (asafoetida) sold in shops is mixed with wheat flour. Use a gluten-free one or leave it out.')
+    untagged = sorted(allergies - set(ALLERGY_NAMES.values()))
+    if untagged:
+        out.append(f"Recipes are not tagged for {', '.join(untagged)}. Dishes that name it were left out, but check every recipe yourself.")
+    if any(a < 4 for a in ages):
+        out.append('Under 4: whole nuts and seeds, whole grapes, raw carrot and raw apple chunks are choking hazards. Grind nuts, cut food small and steam hard vegetables.')
+        out.append('Seed drinks: from age 2 only, with chia or sabja soaked 15 to 20 minutes until fully gelled.')
+    if any(a < 2 for a in ages):
+        out.append('Under 2: no added sugar, and jaggery counts, so the plan leaves it out.')
+    if any(a < 1 for a in ages):
+        out.append('Under 1: this week is planned for the rest of the family. Check the ages line of a recipe before giving the baby any of it.')
+        out.append('Under 1: no honey and no juice. Ask the pediatrician before first tastes of peanut, tree nuts, sesame or egg.')
+    return out
 
 # ---------- candidates ----------
 def candidates(R, p, slot, need, query, limit, tag=''):
