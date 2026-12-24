@@ -45,6 +45,10 @@ Say "add my mom's jackfruit curry" and give Claude the recipe. It works out the 
 - To share recipes, send someone the file, and the `images` folder if you have pictures.
 - Allergens are found by looking for known words in the recipe, on top of what you list. It can't see inside packaged food, so check labels.
 
+## Use it in a browser, with no AI
+
+`web/` is a free web page anyone can open: a short form (family, diet, allergies, cooking days and so on) that gives the same week page, grocery list and cooking plan, with no Claude or sign-in. Run it with `python3 web/app.py`, or put it online for free on Render. Steps are in [web/README.md](web/README.md).
+
 ## Use it in other AI apps
 
 The MCP server in `mcp-server/` works with apps on your computer (Gemini CLI, Claude Desktop) and, once you host it, web apps such as ChatGPT ([steps for AWS Lambda](mcp-server/lambda/README.md)). Setup is in [mcp-server/README.md](mcp-server/README.md).
@@ -74,6 +78,11 @@ skills/family-mealprep/
   scripts/plan_week.py  picks the week, checks balance, makes the page and grocery list
   references/           first questions, planning rules, adding recipes, grocery photo flow, safety
   examples/             a sample family, its plan and its week page
+web/
+  app.py                the web form app; uses the recipes and planner above
+  README.md             running it and free hosting steps
+  tests/                checks for the web app
+render.yaml             Render settings for the web app
 mcp-server/
   server.py             the MCP server; uses the recipes and planner above
   lambda/               script and steps to host it on AWS Lambda
@@ -97,7 +106,8 @@ Needs Python 3 only, no extra packages. (The MCP server needs one package; see i
 1. Claude skill (v1.0.0).
 2. Claude plugin that wraps the skill (v2.0.0).
 3. MCP server so other AI tools (Gemini, ChatGPT and more) can plan weeks too (v3.0.0).
-4. Mobile app (Android and iOS), only if needed.
+4. Web app anyone can open in a browser, as a form with no AI. AI chat on top can come later.
+5. Mobile app (Android and iOS), only if needed.
 
 ## Notes
 

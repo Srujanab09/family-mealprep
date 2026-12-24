@@ -122,29 +122,6 @@ def brief(r: dict[str, Any]) -> dict[str, Any]:
     return {'id': r['id'], 'name': r['name'], 'kcal': r['tags'].get('kcal')}
 
 
-def reminders(p: dict[str, Any]) -> list[str]:
-    """The parts of references/safety.md this family needs to hear."""
-    out = []
-    allergies = planner.allergy_set(p)
-    ages = [k['age'] for k in p['kids']]
-    if allergies:
-        out.append('Allergies: recipes are filtered on their listed ingredients. Check labels on anything packaged and watch for cross-contact.')
-    if 'gluten' in allergies:
-        out.append('Gluten: most hing (asafoetida) sold in shops is mixed with wheat flour. Use a gluten-free one or leave it out.')
-    untagged = sorted(allergies - set(planner.ALLERGY_NAMES.values()))
-    if untagged:
-        out.append(f"Recipes are not tagged for {', '.join(untagged)}. Dishes that name it were left out, but check every recipe yourself.")
-    if any(a < 4 for a in ages):
-        out.append('Under 4: whole nuts and seeds, whole grapes, raw carrot and raw apple chunks are choking hazards. Grind nuts, cut food small and steam hard vegetables.')
-        out.append('Seed drinks: from age 2 only, with chia or sabja soaked 15 to 20 minutes until fully gelled.')
-    if any(a < 2 for a in ages):
-        out.append('Under 2: no added sugar, and jaggery counts, so the plan leaves it out.')
-    if any(a < 1 for a in ages):
-        out.append('Under 1: this week is planned for the rest of the family. Check the ages line of a recipe before giving the baby any of it.')
-        out.append('Under 1: no honey and no juice. Ask the pediatrician before first tastes of peanut, tree nuts, sesame or egg.')
-    return out
-
-
 # ---------- tools ----------
 @server.tool(title='Plan the week', annotations=READ_ONLY)
 def plan_week(profile: Profile, seed: Seed = 1, swaps: Swaps = []) -> dict[str, Any]:
@@ -179,7 +156,7 @@ def plan_week(profile: Profile, seed: Seed = 1, swaps: Swaps = []) -> dict[str, 
         days.append({'day': d['day'], 'cooking_day': d['cook_day'], 'lunch_is_leftover': d['lunch_is_leftover'],
                      'dinner_note': d['dinner_note'], 'meals': meals, 'add_ons': d['add_ons'],
                      'covers': have, 'kcal_per_adult': kcal})
-    return {'summary_table': planner.summary_table(plan, R), 'days': days, 'must_change': must_change, 'gaps': gaps, 'reminders': reminders(p),
+    return {'summary_table': planner.summary_table(plan, R), 'days': days, 'must_change': must_change, 'gaps': gaps, 'reminders': planner.reminders(p),
             'batch_cooking': planner.batch_plan(plan, R), 'seed': seed, 'swaps': [s.model_dump() for s in swaps]}
 
 
@@ -194,7 +171,7 @@ def grocery_list(profile: Profile, seed: Seed = 1, swaps: Swaps = []) -> dict[st
     return {'adult_size_portions': round(people, 1),
             'sections': {name: [{k: i[k] for k in keep} for i in items]
                          for name, items in sections.items() if items and name != 'Pantry staples'},
-            'reminders': reminders(plan['profile'])}
+            'reminders': planner.reminders(plan['profile'])}
 
 
 @server.tool(title='Find recipes', annotations=READ_ONLY)
@@ -209,7 +186,7 @@ def find_recipes(profile: Profile, slot: Slot,
     rows = planner.candidates(recipes(), p, slot, need, query.strip(), limit, tag.strip())
     return {'recipes': [{**brief(r), 'nutrients': r['tags']['nutrients'], 'own_tags': r.get('own_tags', []),
                          'must_change': planner.fits(r, p)[1]} for r in rows],
-            'reminders': reminders(p)}
+            'reminders': planner.reminders(p)}
 
 
 @server.tool(title='Recipe details', annotations=READ_ONLY)
@@ -228,7 +205,7 @@ def get_recipes(profile: Profile, recipe_ids: Annotated[list[str], Field(min_len
         out.append({**brief(r), 'fits_family': ok, 'must_change': notes, 'allergens': r['tags']['allergens'],
                     'nutrients': r['tags']['nutrients'], 'own_tags': r.get('own_tags', []),
                     **{k: r.get(k) for k in ('ingredients', 'steps', 'time', 'keeps', 'ages', 'serves')}})
-    return {'recipes': out, 'reminders': reminders(p)}
+    return {'recipes': out, 'reminders': planner.reminders(p)}
 
 
 def add_week_page(folder: Path) -> None:
